@@ -31,6 +31,12 @@ PREFERRED_VALUES = (
     "price",
     "units",
     "count",
+    "营收",
+    "收入",
+    "销售",
+    "金额",
+    "销量",
+    "数量",
 )
 
 
@@ -56,8 +62,8 @@ class Attachment:
     @property
     def size_label(self) -> str:
         if self.size >= 1_000_000:
-            return f"{self.size / 1_000_000:.1f} MB"
-        return f"{max(self.size / 1_000, 0.1):.1f} kB"
+            return f"{self.size / 1_000_000:.1f} 兆字节"
+        return f"{max(self.size / 1_000, 0.1):.1f} 千字节"
 
 
 @dataclass(frozen=True)
@@ -122,12 +128,12 @@ def _column_profile(frame: pd.DataFrame) -> pd.DataFrame:
     def kind(column: str) -> str:
         dtype = frame[column].dtype
         if pd.api.types.is_datetime64_any_dtype(dtype):
-            return "Date"
+            return "日期"
         if pd.api.types.is_bool_dtype(dtype):
-            return "Yes/no"
+            return "布尔值"
         if pd.api.types.is_numeric_dtype(dtype):
-            return "Number"
-        return "Text"
+            return "数值"
+        return "文本"
 
     return pd.DataFrame(
         {
@@ -147,15 +153,15 @@ def profile(attachment: Attachment) -> Profile:
     if attachment.extension in ("csv", "tsv", "json"):
         try:
             frame = read_table(attachment)
-        except (ValueError, UnicodeDecodeError, pd.errors.ParserError) as error:
+        except (ValueError, UnicodeDecodeError, pd.errors.ParserError):
             return Profile(
-                attachment.name, "other", f"Couldn't read it as a table: {error}"
+                attachment.name, "other", "无法将该文件解析为表格，请检查文件格式与编码。"
             )
         dates = _date_columns(frame)
         return Profile(
             attachment.name,
             "table",
-            f"{len(frame):,} rows · {len(frame.columns)} columns · {attachment.size_label}",
+            f"{len(frame):,} 行 · {len(frame.columns)} 列 · {attachment.size_label}",
             frame=frame,
             columns=_column_profile(frame),
             series=_series(frame, dates),
@@ -166,7 +172,7 @@ def profile(attachment: Attachment) -> Profile:
         return Profile(
             attachment.name,
             "image",
-            f"{width} × {height} px · {attachment.size_label}",
+            f"{width} × {height} 像素 · {attachment.size_label}",
             image=attachment.data,
         )
     if attachment.extension in ("txt", "md"):
@@ -176,7 +182,7 @@ def profile(attachment: Attachment) -> Profile:
         return Profile(
             attachment.name,
             "text",
-            f"{words:,} words · {lines:,} lines · {attachment.size_label}",
+            f"{words:,} 个词 · {lines:,} 行 · {attachment.size_label}",
             text=text,
         )
     return Profile(attachment.name, "other", attachment.size_label)
@@ -195,28 +201,18 @@ def describe(profile: Profile, question: str) -> str:
     ):
         columns = profile.columns
         counts = columns["type"].value_counts()
-        parts = [
-            f"{counts.get(kind, 0)} {label if counts.get(kind, 0) == 1 else plural}"
-            for kind, label, plural in (
-                ("Number", "numeric", "numeric"),
-                ("Date", "date", "dates"),
-                ("Text", "text", "text"),
-                ("Yes/no", "yes/no", "yes/no"),
-            )
-            if counts.get(kind, 0)
-        ]
-        answer = (
-            f"**{profile.name} has {len(profile.frame):,} rows and "
-            f"{len(columns)} columns:** {', '.join(parts)}."
-        )
+        answer = f"**{profile.name}** 共有 {len(profile.frame):,} 行、{len(columns)} 列。"
+        if not counts.empty:
+            types = "、".join(f"{count} 列{kind}" for kind, count in counts.items())
+            answer += f"各列类型为{types}。"
         gaps = columns[columns["missing"] > 0].sort_values("missing", ascending=False)
         if gaps.empty:
-            answer += " No values are missing."
+            answer += "数据完整，没有缺失值。"
         else:
             worst = gaps.iloc[0]
             answer += (
-                f" {len(gaps)} {'column has' if len(gaps) == 1 else 'columns have'} gaps; "
-                f"`{worst['column']}` is missing the most ({worst['missing']:.0%})."
+                f"有 {len(gaps)} 列存在缺失值，其中 `{worst['column']}` 的缺失比例最高"
+                f"（{worst['missing']:.0%}）。"
             )
         if profile.series is not None:
             series = profile.series.frame[profile.series.value]
@@ -224,27 +220,25 @@ def describe(profile: Profile, question: str) -> str:
             change = (last - first) / abs(first) if first else 0.0
             peak = profile.series.frame.loc[series.idxmax(), profile.series.date]
             answer += (
-                f"\n\n`{profile.series.value}` runs from {number(first)} to {number(last)} "
-                f"over {profile.series.points} dates ({pct(change)}), and peaks on "
-                f"{pd.Timestamp(peak):%b %-d, %Y}. I charted it below."
+                f"\n\n`{profile.series.value}` 在 {profile.series.points} 个日期中，"
+                f"从 {number(first)} 变为 {number(last)}（{pct(change)}），"
+                f"峰值出现在 {pd.Timestamp(peak):%Y年%m月%d日}。下方图表展示了完整趋势。"
             )
-        answer += "\n\nOpen the canvas to see every row and the full column profile."
+        answer += "\n\n打开分析面板可查看所有数据行和各列的完整概况。"
     elif profile.kind == "image":
         answer = (
-            f"**{profile.name} is a {profile.summary.split(' · ')[0]} image.** Reading what "
-            "it shows takes a vision model, which this demo doesn't call. With one, the "
-            "same message could describe the chart or pull out its numbers."
+            f"**{profile.name}** 是一张尺寸为 {profile.summary.split(' · ')[0]} 的图片。"
+            "本演示可以读取图片尺寸，理解图片内容需要视觉模型。"
         )
     elif profile.kind == "text":
         answer = (
-            f"**{profile.name} has {profile.summary.split(' · ')[0]}.** Summarizing it "
-            "takes a model, which this demo doesn't call, so here's how it starts:\n\n"
+            f"**{profile.name}** 包含 {profile.summary.split(' · ')[0]}。以下是文本开头。\n\n"
             + "\n".join(
                 f"> {line}" for line in (profile.text or "").strip().splitlines()[:4]
             )
         )
     else:
-        answer = f"**I received {profile.name}** ({profile.summary}), but can't read this kind of file."
+        answer = f"已收到 **{profile.name}**（{profile.summary}）。这种文件暂时无法读取。"
     if question.strip() and profile.kind == "table":
-        answer += " The demo profiles files instead of answering questions about them."
+        answer += "本演示提供文件数据概况。"
     return answer

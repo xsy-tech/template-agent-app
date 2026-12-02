@@ -4,14 +4,12 @@ from __future__ import annotations
 
 
 def money(value: float) -> str:
-    """Dollars, compact: $2.24M, $162k, $9,840."""
+    """Format US dollars for Chinese readers."""
     sign = "-" if value < 0 else ""
     value = abs(value)
-    if value >= 1_000_000:
-        return f"{sign}${value / 1_000_000:.2f}M"
     if value >= 10_000:
-        return f"{sign}${value / 1_000:.0f}k"
-    return f"{sign}${value:,.0f}"
+        return f"{sign}{value / 10_000:,.2f} 万美元"
+    return f"{sign}{value:,.0f} 美元"
 
 
 def signed_money(value: float) -> str:

@@ -19,6 +19,14 @@ import streamlit as st
 REGIONS = ["West", "Central", "East"]
 CHANNELS = ["Online", "Stores", "Wholesale"]
 CATEGORIES = ["Outerwear", "Footwear", "Camping", "Packs", "Accessories"]
+CHANNEL_LABELS = {"Online": "线上", "Stores": "门店", "Wholesale": "批发"}
+CATEGORY_LABELS = {
+    "Outerwear": "外套",
+    "Footwear": "鞋类",
+    "Camping": "露营用品",
+    "Packs": "背包",
+    "Accessories": "配件",
+}
 WEEKS = 12
 
 # Weekly net revenue per channel in the West, in dollars, and each category's
@@ -45,10 +53,10 @@ WHOLESALE_SLIP = 54_000  # Basecamp Outfitters' camping order moved a week
 LAUNCH_LIFT = 0.11  # Footwear in the West: the Scree trail runner launched
 
 SLIPPED_PO = "PO-48213"
-WHOLESALE_ACCOUNT = "Basecamp Outfitters"
-STOCKOUT_ITEM = "Summit down jacket"
-STOCKOUT_DC = "Reno"
-LAUNCH_ITEM = "Scree trail runner"
+WHOLESALE_ACCOUNT = "营地户外用品"
+STOCKOUT_ITEM = "巅峰羽绒服"
+STOCKOUT_DC = "里诺"
+LAUNCH_ITEM = "碎石越野跑鞋"
 
 
 def week_starts(today: date | None = None) -> list[date]:
@@ -59,7 +67,7 @@ def week_starts(today: date | None = None) -> list[date]:
 
 
 def week_label(start: date) -> str:
-    return f"{start:%b} {start.day}"
+    return f"{start.month}月{start.day}日"
 
 
 def weekly_revenue() -> pd.DataFrame:
@@ -178,12 +186,12 @@ def revenue_change(region: str = "West") -> RevenueChange:
     launch = cell("Online", "Footwear") + cell("Stores", "Footwear")
     total = float(cells["change"].sum())
     drivers = [
-        Driver("Outerwear online", f"{STOCKOUT_ITEM} sold out", stockout),
-        Driver("Wholesale camping", f"{WHOLESALE_ACCOUNT} order moved a week", slip),
-        Driver("Footwear", f"{LAUNCH_ITEM} launch", launch),
+        Driver("线上外套", f"{STOCKOUT_ITEM}售罄", stockout),
+        Driver("露营用品批发", f"{WHOLESALE_ACCOUNT} 的订单延后一周", slip),
+        Driver("鞋类", f"{LAUNCH_ITEM}上市", launch),
         Driver(
-            "Everything else",
-            "Within normal weekly range",
+            "其他业务",
+            "处于正常周度波动范围",
             total - stockout - slip - launch,
         ),
     ]
@@ -232,10 +240,10 @@ def company_kpis() -> list[Kpi]:
         )
 
     return [
-        kpi("Net revenue", revenue, 1.02, "money"),
-        kpi("Orders", orders, 1.015, "count"),
-        kpi("Average order", average_order, 1.0, "money"),
-        kpi("Gross margin", margin, 1.0, "percent"),
+        kpi("净营收", revenue, 1.02, "money"),
+        kpi("订单量", orders, 1.015, "count"),
+        kpi("客单价", average_order, 1.0, "money"),
+        kpi("毛利率", margin, 1.0, "percent"),
     ]
 
 
@@ -269,84 +277,84 @@ def stock_positions() -> pd.DataFrame:
         (
             STOCKOUT_ITEM,
             "Outerwear",
-            "Reno",
+            "里诺",
             0,
             0,
             410,
             12,
             112.0,
             9,
-            "Northline Apparel",
+            "北线服饰",
             0.92,
             False,
         ),
         (
             STOCKOUT_ITEM,
             "Outerwear",
-            "Columbus",
+            "哥伦布",
             340,
             0,
             265,
             12,
             112.0,
             9,
-            "Northline Apparel",
+            "北线服饰",
             0.88,
             False,
         ),
         (
-            "Ridgeline rain shell",
+            "山脊防雨外套",
             "Outerwear",
-            "Allentown",
+            "阿伦敦",
             210,
             120,
             180,
             12,
             74.0,
             12,
-            "Northline Apparel",
+            "北线服饰",
             0.84,
             False,
         ),
         (
-            "Ember sleeping bag",
+            "余烬睡袋",
             "Camping",
-            "Reno",
+            "里诺",
             95,
             0,
             72,
             6,
             88.0,
             14,
-            "Kestrel Outdoor",
+            "红隼户外",
             0.71,
             True,
         ),
         (
-            "Daybreak 24L daypack",
+            "曙光 24 升日用背包",
             "Packs",
-            "Columbus",
+            "哥伦布",
             160,
             0,
             118,
             10,
             38.0,
             10,
-            "Fernway Goods",
+            "蕨径用品",
             0.86,
             False,
         ),
         (
-            "Talus hiking boot",
+            "岩坡徒步靴",
             "Footwear",
-            "Reno",
+            "里诺",
             132,
             48,
             104,
             8,
             61.0,
             11,
-            "Granite Footwear",
+            "花岗岩鞋业",
             0.8,
             False,
         ),

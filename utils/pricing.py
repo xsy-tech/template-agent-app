@@ -39,12 +39,12 @@ class Outcome:
 def simulate(
     product: Product, price: float, supply: list[int], seed: int = 7
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Units sold and units demanded per run and week at ``price``.
+    """按给定价格模拟每次运行中各周的销量和需求量。
 
-    Demand follows a constant-elasticity curve with an uncertain elasticity,
-    and weekly noise. Sales can't exceed the units available that week.
+    需求遵循恒定价格弹性曲线，弹性和每周波动通过随机抽样估计。
+    每周销量以当周供货量为上限。
     """
-    rng = np.random.default_rng(seed)  # The same futures for every price
+    rng = np.random.default_rng(seed)  # 所有价格使用同一组模拟情景
     elasticity = rng.normal(product.elasticity, product.elasticity_sd, size=(RUNS, 1))
     noise = rng.lognormal(mean=0, sigma=0.16, size=(RUNS, len(supply)))
     demand = product.weekly_demand * (price / product.price) ** elasticity * noise

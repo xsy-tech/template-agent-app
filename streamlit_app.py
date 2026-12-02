@@ -39,12 +39,14 @@ from utils import agent, ui
 from utils.files import FILE_TYPES, Attachment
 
 st.set_page_config(
-    page_title="Cairn Analyst",
+    page_title="凯恩智能分析助手",
     page_icon=":material/forum:",
     layout="centered",
 )
 
 STATIC = Path(__file__).parent / "static"
+st.html(STATIC / "zh-cn.html", unsafe_allow_javascript=True)
+
 logo_variant = "dark" if st.context.theme.type == "dark" else "light"
 st.logo(
     STATIC / f"logo-{logo_variant}.svg", icon_image=STATIC / "icon.svg", size="large"
@@ -52,12 +54,12 @@ st.logo(
 
 SOURCES = pd.DataFrame(
     {
-        "Source": [
-            ":material/database: Sales",
-            ":material/inventory_2: Inventory",
-            ":material/model_training: Demand model",
+        "数据源": [
+            ":material/database: 销售",
+            ":material/inventory_2: 库存",
+            ":material/model_training: 需求模型",
         ],
-        "Detail": [":gray[Certified]", ":gray[3 DCs]", ":gray[v3]"],
+        "说明": [":gray[已认证]", ":gray[3 个配送中心]", ":gray[第 3 版]"],
     }
 )
 
@@ -77,12 +79,12 @@ def retry() -> None:
 
 with st.sidebar:
     st.button(
-        "New chat", icon=":material/edit_square:", width="stretch", on_click=new_chat
+        "新建对话", icon=":material/edit_square:", width="stretch", on_click=new_chat
     )
     recent = [(i, chat) for i, chat in reversed(ui.chats().items()) if chat]
     if recent:
         with st.container(gap="xsmall"):
-            st.caption("Recent")
+            st.caption("最近对话")
             with st.container(gap=None):
                 for chat_id, chat in recent:
                     label = ui.title(chat)
@@ -95,22 +97,26 @@ with st.sidebar:
                         args=(chat_id,),
                     )
     with st.container(gap="xsmall"):
-        st.caption("Connected data")
+        st.caption("已连接的数据")
         st.table(SOURCES, border="horizontal", hide_index=True, hide_header=True)
-    with st.popover("Settings", icon=":material/tune:", type="tertiary"):
-        st.toggle("Show the agent's steps while it works", value=True, key="show_steps")
+    with st.popover("设置", icon=":material/tune:", type="tertiary"):
+        st.toggle("显示分析过程", value=True, key="show_steps")
         st.segmented_control(
-            "Pace", list(ui.PACES), default="Natural", required=True, key="pace"
+            "回复速度",
+            list(ui.PACES),
+            default="Natural",
+            required=True,
+            key="pace",
+            format_func=ui.PACE_LABELS.__getitem__,
         )
     st.caption(
-        "Scripted answers, synthetic data, no model. Every number is computed in "
-        "Python from that data."
+        "本演示按预设流程分析合成数据，所有指标均由程序计算。"
     )
 
 # Created before the chat input, so the follow-ups sit right above it
 followup_slot = st.bottom.empty()
 submission = st.chat_input(
-    "Ask about sales, demand, or inventory",
+    "询问销售、需求或库存情况",
     accept_file="multiple",
     file_type=FILE_TYPES,
     max_upload_size=10,
@@ -152,16 +158,16 @@ if not history and text is None:
     with st.container(horizontal_alignment="center", gap="small"):
         st.image(STATIC / "icon.svg", width=52)
         st.title(
-            "What should we look into today?", anchor=False, text_alignment="center"
+            "今天想分析什么？", anchor=False, text_alignment="center"
         )
         st.markdown(
-            ":gray[Ask about Cairn's sales, demand, and inventory, or attach a CSV. "
-            "I work from the same certified data as the dashboards.]",
+            ":gray[可以询问凯恩的销售、需求或库存情况，也可以上传表格文件（CSV）。"
+            "分析使用与仪表盘相同的认证数据。]",
             text_alignment="center",
         )
         st.space("small")
         st.pills(
-            "Try asking",
+            "试试这样问",
             list(agent.SUGGESTIONS),
             label_visibility="collapsed",
             key="suggestion",
@@ -173,17 +179,17 @@ elif history:
         st.markdown(f"**{ui.title(history)}**", width="content")
         with st.container(horizontal=True, width="content", gap="xsmall"):
             st.download_button(
-                ":material/download:",
+                "下载对话",
                 ui.transcript(),
-                file_name="cairn-analyst-chat.md",
+                file_name="凯恩分析对话.md",
                 mime="text/markdown",
                 type="tertiary",
-                help="Download the conversation",
+                icon=":material/download:",
             )
             st.button(
-                ":material/edit_square:",
+                "新建对话",
                 type="tertiary",
-                help="New chat",
+                icon=":material/edit_square:",
                 on_click=new_chat,
             )
 

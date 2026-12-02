@@ -22,39 +22,40 @@ STATIC = Path(__file__).parent.parent / "static"
 AVATAR = str(STATIC / "icon.svg")
 CURSOR = ":primary[▍]"
 PACES = {"Natural": 0.45, "Instant": 0.0}
+PACE_LABELS = {"Natural": "逐步显示", "Instant": "立即显示"}
 CANVAS_KINDS = {"revenue", "pricing", "restock", "summary", "file"}
 
 COLUMNS: dict[str, Any] = {
-    "channel": st.column_config.TextColumn("Channel"),
-    "category": st.column_config.TextColumn("Category"),
-    "previous": st.column_config.NumberColumn("Week before", format="$%,.0f"),
-    "last": st.column_config.NumberColumn("Last week", format="$%,.0f"),
-    "change": st.column_config.NumberColumn("Change", format="$%,.0f"),
-    "change_pct": st.column_config.NumberColumn("Change %", format="percent"),
-    "item": st.column_config.TextColumn("Item"),
-    "dc": st.column_config.TextColumn("DC"),
-    "on_hand": st.column_config.NumberColumn("On hand", format="localized"),
-    "on_order": st.column_config.NumberColumn("On order", format="localized"),
+    "channel": st.column_config.TextColumn("渠道"),
+    "category": st.column_config.TextColumn("品类"),
+    "previous": st.column_config.NumberColumn("前一周", format="$%,.0f"),
+    "last": st.column_config.NumberColumn("上周", format="$%,.0f"),
+    "change": st.column_config.NumberColumn("变动额", format="$%,.0f"),
+    "change_pct": st.column_config.NumberColumn("变动率", format="percent"),
+    "item": st.column_config.TextColumn("商品"),
+    "dc": st.column_config.TextColumn("配送中心"),
+    "on_hand": st.column_config.NumberColumn("现有库存", format="localized"),
+    "on_order": st.column_config.NumberColumn("在途库存", format="localized"),
     "weekly_forecast": st.column_config.NumberColumn(
-        "Weekly forecast", format="localized"
+        "每周需求预测", format="localized"
     ),
-    "days_of_cover": st.column_config.NumberColumn("Days of stock", format="%d days"),
-    "order_qty": st.column_config.NumberColumn("Order qty", format="localized"),
-    "value": st.column_config.NumberColumn("Value", format="$%,.0f"),
-    "unit_cost": st.column_config.NumberColumn("Unit cost", format="dollar"),
-    "case_pack": st.column_config.NumberColumn("Case pack"),
-    "supplier": st.column_config.TextColumn("Supplier"),
+    "days_of_cover": st.column_config.NumberColumn("库存可用天数", format="%d 天"),
+    "order_qty": st.column_config.NumberColumn("订购数量", format="localized"),
+    "value": st.column_config.NumberColumn("订单金额", format="$%,.0f"),
+    "unit_cost": st.column_config.NumberColumn("单位成本", format="dollar"),
+    "case_pack": st.column_config.NumberColumn("每箱件数"),
+    "supplier": st.column_config.TextColumn("供应商"),
     "confidence": st.column_config.ProgressColumn(
-        "Confidence", format="percent", min_value=0, max_value=1, width="small"
+        "置信度", format="percent", min_value=0, max_value=1, width="small"
     ),
-    "po": st.column_config.TextColumn("PO"),
-    "column": st.column_config.TextColumn("Column"),
-    "type": st.column_config.TextColumn("Type"),
+    "po": st.column_config.TextColumn("采购单号"),
+    "column": st.column_config.TextColumn("列名"),
+    "type": st.column_config.TextColumn("数据类型"),
     "missing": st.column_config.ProgressColumn(
-        "Missing", format="percent", min_value=0, max_value=1, width="small"
+        "缺失比例", format="percent", min_value=0, max_value=1, width="small"
     ),
-    "distinct": st.column_config.NumberColumn("Distinct", format="localized"),
-    "example": st.column_config.TextColumn("Example"),
+    "distinct": st.column_config.NumberColumn("不同值数量", format="localized"),
+    "example": st.column_config.TextColumn("示例值"),
 }
 
 
@@ -119,7 +120,7 @@ def pause(seconds: float) -> None:
 
 def words(text: str) -> Iterator[str]:
     """The answer, a word at a time, the way a model streams it."""
-    for token in re.findall(r"\s*\S+", text):
+    for token in re.findall(r"\s*(?:[\u3400-\u9fff]{1,4}|[^\s\u3400-\u9fff]+)", text):
         pause(0.04)
         yield token
 
@@ -167,7 +168,7 @@ def followups(slot: Any, message: dict[str, Any]) -> None:
     """
     with slot.container():
         st.pills(
-            "Follow up",
+            "继续提问",
             list(message["reply"].followups),
             label_visibility="collapsed",
             wrap=False,
@@ -191,9 +192,9 @@ def stopped(retry: Any) -> None:
     """The reply to a request whose run someone stopped."""
     with st.chat_message("assistant", avatar=AVATAR):
         with st.container(horizontal=True, vertical_alignment="center"):
-            st.caption("You stopped this response.")
+            st.caption("已停止回复。")
             st.button(
-                "Try again", icon=":material/refresh:", type="tertiary", on_click=retry
+                "重试", icon=":material/refresh:", type="tertiary", on_click=retry
             )
 
 
@@ -205,7 +206,7 @@ def steps(reply: agent.Reply, *, live: bool) -> None:
     if not reply.steps:
         return
     seconds = reply.thinking_seconds
-    done = f"Thought for {seconds} second{'s' if seconds != 1 else ''}"
+    done = f"分析用时 {seconds} 秒"
     if not live:
         with st.status(done, type="compact", state="complete"):
             for step in reply.steps:
@@ -214,7 +215,7 @@ def steps(reply: agent.Reply, *, live: bool) -> None:
         return
 
     show = st.session_state.get("show_steps", True)
-    with st.status(":shimmer[Thinking]", type="compact", expanded=show) as thinking:
+    with st.status(":shimmer[正在分析]", type="compact", expanded=show) as thinking:
         for step in reply.steps:
             with st.status(
                 f":shimmer[{step.running}]", type="step", expanded=True
@@ -231,7 +232,13 @@ def step_details(step: agent.Step) -> None:
     if step.code:
         st.code(step.code, language=step.language, wrap_lines=True)
     if step.table is not None:
-        st.dataframe(step.table, hide_index=True, column_config=COLUMNS)
+        st.dataframe(
+            step.table.replace(
+                {"channel": data.CHANNEL_LABELS, "category": data.CATEGORY_LABELS}
+            ),
+            hide_index=True,
+            column_config=COLUMNS,
+        )
 
 
 # Results in the message -----------------------------------------------------
@@ -242,27 +249,26 @@ def result(reply: agent.Reply, message_id: str) -> None:
     if reply.kind == "revenue":
         revenue_metrics(artifact)
         with st.container(border=True):
-            st.markdown("**Revenue bridge**")
+            st.markdown("**营收变动瀑布图**")
             st.caption(
-                f"West, week of {data.week_label(artifact.week)} against the week before"
+                f"西区 · {data.week_label(artifact.week)}当周与前一周对比"
             )
             st.echarts_chart(
                 charts.revenue_bridge(artifact),
                 height=280,
-                alt="Waterfall from the week before to last week: outerwear online fell "
-                "the most, wholesale camping fell, and footwear rose",
+                alt="上周营收变动瀑布图。线上外套降幅最大，露营用品批发下降，鞋类增长。",
             )
     elif reply.kind == "pricing":
         pricing_metrics(artifact)
         with st.container(border=True):
-            st.markdown("**Gross margin over the next eight weeks**")
+            st.markdown("**未来八周毛利**")
             st.caption(
-                "Boxes hold the middle half of 2,000 simulated futures per price"
+                "每个价格模拟 2,000 次，箱体显示中间 50% 的结果"
             )
             st.echarts_chart(
                 charts.margin_range(artifact),
                 height=260,
-                alt="Gross margin ranges for three prices of the Summit down jacket",
+                alt="巅峰羽绒服三种定价方案的毛利区间",
             )
     elif reply.kind == "restock":
         restock_summary(artifact, message_id)
@@ -281,37 +287,37 @@ def revenue_metrics(change: data.RevenueChange) -> None:
     )
     grid = st.grid(3, gap="small")
     grid.metric(
-        "Net revenue",
+        "净营收",
         money(change.revenue),
         f"{change.change_pct:+.1%}",
         chart_data=weekly["net_revenue"],
         chart_type="area",
-        delta_description="vs. week before",
+        delta_description="较前一周",
         border=True,
     )
     grid.metric(
-        "Orders",
+        "订单量",
         f"{change.orders:,.0f}",
         f"{change.orders / change.previous_orders - 1:+.1%}",
         chart_data=weekly["orders"],
         chart_type="area",
-        delta_description="vs. week before",
+        delta_description="较前一周",
         border=True,
     )
     grid.metric(
-        "Average order",
+        "客单价",
         f"${change.average_order:,.0f}",
         f"{change.average_order / change.previous_average_order - 1:+.1%}",
         chart_data=weekly["net_revenue"] / weekly["orders"],
         chart_type="area",
-        delta_description="vs. week before",
+        delta_description="较前一周",
         border=True,
     )
 
 
 def price_name(outcome: pricing.Outcome) -> str:
     return f"${outcome.price:.0f}" + (
-        " today" if outcome.label == "Current price" else f" ({outcome.label})"
+        "（现价）" if outcome.label == "Current price" else f"（{outcome.label}）"
     )
 
 
@@ -326,9 +332,9 @@ def pricing_metrics(outcomes: list[pricing.Outcome]) -> None:
             None
             if outcome is current
             else ("+" if gap >= 0 else "-") + money(abs(gap)),
-            delta_description=None if outcome is current else "vs. today",
-            help=f"Median gross margin over 8 weeks. P10 {money(outcome.p(10))}, "
-            f"P90 {money(outcome.p(90))}.",
+            delta_description=None if outcome is current else "较现价",
+            help=f"未来八周毛利中位数。第 10 百分位为 {money(outcome.p(10))}，"
+            f"第 90 百分位为 {money(outcome.p(90))}。",
             border=True,
         )
 
@@ -340,19 +346,19 @@ def restock_summary(proposals: agent.Proposals, message_id: str) -> None:
     with st.container(horizontal=True, vertical_alignment="center"):
         if proposals.submitted:
             st.badge(
-                f"{len(proposals.approved)} approved by you",
+                f"已批准 {len(proposals.approved)} 笔",
                 icon=":material/task_alt:",
                 color="green",
             )
         else:
             if st.button(
-                "Review and approve",
+                "审核并批准",
                 icon=":material/fact_check:",
                 type="primary",
                 key=f"review_{message_id}",
             ):
                 canvas(message_id)
-            st.caption("Nothing is ordered until you approve.")
+            st.caption("批准后才会提交采购订单。")
 
 
 def kpi_grid(kpis: list[data.Kpi]) -> None:
@@ -361,11 +367,11 @@ def kpi_grid(kpis: list[data.Kpi]) -> None:
         if kpi.kind == "percent":
             value, delta = (
                 f"{kpi.value:.1%}",
-                f"{(kpi.value - kpi.previous) * 100:+.1f} pts",
+                f"{(kpi.value - kpi.previous) * 100:+.1f} 个百分点",
             )
         else:
             value = money(kpi.value) if kpi.kind == "money" else f"{kpi.value:,.0f}"
-            if kpi.label == "Average order":
+            if kpi.label == "客单价":
                 value = f"${kpi.value:,.2f}"
             delta = f"{kpi.value / kpi.previous - 1:+.1%}"
         grid.metric(
@@ -374,7 +380,7 @@ def kpi_grid(kpis: list[data.Kpi]) -> None:
             delta,
             chart_data=kpi.history,
             chart_type="area",
-            delta_description="vs. week before",
+            delta_description="较前一周",
             border=True,
         )
 
@@ -383,11 +389,11 @@ def file_result(profile: Profile) -> None:
     if profile.series is not None:
         with st.container(border=True):
             st.markdown(f"**{profile.series.value}**")
-            st.caption(f"By {profile.series.date}, from {profile.name}")
+            st.caption(f"按 {profile.series.date} 汇总，来源为 {profile.name}")
             st.echarts_chart(
                 charts.file_series(profile.series),
                 height=240,
-                alt=f"{profile.series.value} over time, from {profile.name}",
+                alt=f"{profile.name} 中 {profile.series.value} 随时间的变化",
             )
     elif profile.frame is not None:
         st.dataframe(profile.frame.head(8), hide_index=True)
@@ -400,7 +406,7 @@ def saved_feedback(message_id: str) -> None:
     score = st.session_state.get(f"feedback_{message_id}")
     if score is not None:
         st.toast(
-            "Thanks, that helps the team improve the analyst.",
+            "感谢反馈。",
             icon=":material/thumb_up:" if score else ":material/thumb_down:",
         )
 
@@ -419,7 +425,7 @@ def actions(reply: agent.Reply, message_id: str) -> None:
             reply.kind == "file" and reply.artifact.kind != "table"
         ):
             if st.button(
-                "Open in canvas",
+                "在分析面板中打开",
                 icon=":material/right_panel_open:",
                 type="tertiary",
                 key=f"canvas_{message_id}",
@@ -430,7 +436,7 @@ def actions(reply: agent.Reply, message_id: str) -> None:
 # The canvas -----------------------------------------------------------------
 
 
-@st.dialog("Canvas", position="right", width=860, icon=":material/right_panel_open:")
+@st.dialog("分析面板", position="right", width=860, icon=":material/right_panel_open:")
 def canvas(message_id: str) -> None:
     """The full analysis behind a reply, in a resizable side drawer."""
     message = find(message_id)
@@ -446,18 +452,18 @@ def canvas(message_id: str) -> None:
 
 def revenue_canvas(reply: agent.Reply, message_id: str) -> None:
     change: data.RevenueChange = reply.artifact
-    st.title(f"West revenue, week of {data.week_label(change.week)}", anchor=False)
+    st.title(f"西区营收 · {data.week_label(change.week)}当周", anchor=False)
     st.caption(
-        "Net revenue, certified definition · from `cairn.sales.revenue` · "
-        f"{pct(change.change_pct)} against the week before"
+        "净营收采用认证口径 · 来自 `cairn.sales.revenue` · "
+        f"较前一周 {pct(change.change_pct)}"
     )
     revenue_metrics(change)
-    bridge, trend, cells, query = st.tabs(["Bridge", "Trend", "By category", "Query"])
+    bridge, trend, cells, query = st.tabs(["变动明细", "趋势", "按品类", "查询语句"])
     with bridge:
         st.echarts_chart(
             charts.revenue_bridge(change),
             height=340,
-            alt="Waterfall from the week before to last week by driver",
+            alt="按影响因素拆解上周营收变动",
         )
         for driver in change.drivers:
             st.markdown(
@@ -467,113 +473,117 @@ def revenue_canvas(reply: agent.Reply, message_id: str) -> None:
         st.echarts_chart(
             charts.revenue_trend(change),
             height=320,
-            alt="Weekly net revenue in the West by channel for 12 weeks",
+            alt="西区过去 12 周分渠道净营收",
         )
         st.caption(
-            "Online dips in the last week; stores and wholesale hold their level."
+            "上周线上营收下降，门店和批发渠道保持平稳。"
         )
     with cells:
-        st.dataframe(change.by_cell, hide_index=True, column_config=COLUMNS)
+        st.dataframe(
+            change.by_cell.replace(
+                {"channel": data.CHANNEL_LABELS, "category": data.CATEGORY_LABELS}
+            ),
+            hide_index=True,
+            column_config=COLUMNS,
+        )
     with query:
         st.code(agent.REVENUE_SQL, language="sql")
         st.markdown(
-            "**Net revenue:** gross sales minus returns and discounts, excluding tax. "
-            "**Orders:** completed orders, net of cancellations. Both come from the "
-            "semantic view the revenue dashboard uses, so the numbers match."
+            "**净营收**为销售总额扣除退货和折扣后的金额，不含税。"
+            "**订单量**为扣除取消订单后的已完成订单数。两项指标与营收仪表盘使用同一语义视图。"
         )
 
 
 def pricing_canvas(reply: agent.Reply, message_id: str) -> None:
     outcomes: list[pricing.Outcome] = reply.artifact
-    st.title(f"{data.JACKET.name}: three prices", anchor=False)
+    st.title(f"{data.JACKET.name}的三种定价方案", anchor=False)
     st.caption(
-        f"{pricing.RUNS:,} simulated futures per price · next {pricing.WEEKS} weeks · "
-        "gross margin after unit cost"
+        f"每种价格模拟 {pricing.RUNS:,} 次 · 未来 {pricing.WEEKS} 周 · "
+        "毛利已扣除商品成本"
     )
     pricing_metrics(outcomes)
     outcomes_tab, weekly_tab, assumptions_tab, method_tab = st.tabs(
-        ["Outcomes", "Weekly units", "Assumptions", "Method"]
+        ["模拟结果", "每周销量", "模拟假设", "计算方法"]
     )
     with outcomes_tab:
         st.echarts_chart(
             charts.margin_range(outcomes),
             height=300,
-            alt="Gross margin ranges per price",
+            alt="各价格的毛利区间",
         )
         table = pd.DataFrame(
             {
-                "Price": [price_name(o) for o in outcomes],
-                "Units sold": [o.units_sold for o in outcomes],
-                "Unmet demand": [o.lost_units for o in outcomes],
-                "Margin P10": [o.p(10) for o in outcomes],
-                "Margin P50": [o.p(50) for o in outcomes],
-                "Margin P90": [o.p(90) for o in outcomes],
+                "价格": [price_name(o) for o in outcomes],
+                "销量": [o.units_sold for o in outcomes],
+                "未满足的需求": [o.lost_units for o in outcomes],
+                "毛利第 10 百分位": [o.p(10) for o in outcomes],
+                "毛利中位数": [o.p(50) for o in outcomes],
+                "毛利第 90 百分位": [o.p(90) for o in outcomes],
             }
         )
         st.dataframe(
             table,
             hide_index=True,
             column_config={
-                "Units sold": st.column_config.NumberColumn(format="localized"),
-                "Unmet demand": st.column_config.NumberColumn(format="localized"),
-                "Margin P10": st.column_config.NumberColumn(format="$%,.0f"),
-                "Margin P50": st.column_config.NumberColumn(format="$%,.0f"),
-                "Margin P90": st.column_config.NumberColumn(format="$%,.0f"),
+                "销量": st.column_config.NumberColumn(format="localized"),
+                "未满足的需求": st.column_config.NumberColumn(format="localized"),
+                "毛利第 10 百分位": st.column_config.NumberColumn(format="$%,.0f"),
+                "毛利中位数": st.column_config.NumberColumn(format="$%,.0f"),
+                "毛利第 90 百分位": st.column_config.NumberColumn(format="$%,.0f"),
             },
         )
     with weekly_tab:
         st.echarts_chart(
             charts.weekly_units(outcomes),
             height=320,
-            alt="Median weekly units per price against supply",
+            alt="各价格的周销量中位数与供货量对比",
         )
         st.caption(
-            "Week 1 is capped by supply at every price until the Reno restock lands."
+            "里诺配送中心补货到仓前，所有定价方案的首周销量都受库存限制。"
         )
     with assumptions_tab:
         jacket = data.JACKET
         st.markdown(
-            f"- **Demand:** {jacket.weekly_demand:.0f} units a week at ${jacket.price:.0f}\n"
-            f"- **Price elasticity:** {jacket.elasticity} ± {jacket.elasticity_sd}, "
-            "drawn once per future\n"
-            "- **Weekly noise:** lognormal, σ 0.16\n"
-            f"- **Unit cost:** ${jacket.unit_cost:.0f}\n"
-            f"- **Supply:** {data.JACKET_SUPPLY[0]} units in week 1, then "
-            f"{data.JACKET_SUPPLY[1]} a week"
+            f"- **需求**每周 {jacket.weekly_demand:.0f} 件，售价为 ${jacket.price:.0f}\n"
+            f"- **价格弹性**为 {jacket.elasticity} ± {jacket.elasticity_sd}, "
+            "每次模拟抽样一次\n"
+            "- **周度随机波动**服从对数正态分布，σ 为 0.16\n"
+            f"- **单位成本**为 ${jacket.unit_cost:.0f}\n"
+            f"- **供货**首周 {data.JACKET_SUPPLY[0]} 件，此后每周 "
+            f"{data.JACKET_SUPPLY[1]} 件"
         )
     with method_tab:
-        st.caption("The function the agent ran, unchanged:")
+        st.caption("模拟使用的函数如下。")
         st.code(inspect.getsource(pricing.simulate), language="python")
 
 
 def restock_canvas(reply: agent.Reply, message_id: str) -> None:
     proposals: agent.Proposals = reply.artifact
-    st.title("Draft purchase orders", anchor=False)
+    st.title("采购订单草稿", anchor=False)
     st.caption(
-        "Six weeks of demand per item, in whole cases. Nothing is ordered until you "
-        "approve it."
+        "按每件商品未来六周的需求整箱订购。批准后才会提交采购订单。"
     )
     if proposals.submitted:
         st.success(
-            f"You approved {len(proposals.approved)} orders. They're in the purchasing queue.",
+            f"已批准 {len(proposals.approved)} 笔订单，订单已进入采购队列。",
             icon=":material/task_alt:",
         )
         table = proposals.table.assign(
             status=proposals.table["po"].map(
-                lambda po: "Approved" if po in proposals.approved else "Draft"
+                lambda po: "已批准" if po in proposals.approved else "草稿"
             )
         )
         st.dataframe(
             table[["status", "po", "item", "dc", "order_qty", "value"]],
             hide_index=True,
-            column_config={**COLUMNS, "status": st.column_config.TextColumn("Status")},
+            column_config={**COLUMNS, "status": st.column_config.TextColumn("状态")},
         )
         return
 
     table = proposals.table.assign(
         supplier=proposals.table.apply(
             lambda row: (
-                f"{row['supplier']} (new)" if row["new_supplier"] else row["supplier"]
+                f"{row['supplier']}（新供应商）" if row["new_supplier"] else row["supplier"]
             ),
             axis=1,
         )
@@ -594,13 +604,13 @@ def restock_canvas(reply: agent.Reply, message_id: str) -> None:
         disabled=[c for c in columns if c not in ("approve", "order_qty")],
         column_config={
             **COLUMNS,
-            "approve": st.column_config.CheckboxColumn("Approve", width=100),
+            "approve": st.column_config.CheckboxColumn("批准", width=100),
             "order_qty": st.column_config.NumberColumn(
-                "Order qty",
+                "订购数量",
                 min_value=0,
                 step=1,
                 format="localized",
-                help="Whole cases only",
+                help="只能按整箱订购",
             ),
         },
         key=f"orders_{message_id}",
@@ -611,18 +621,18 @@ def restock_canvas(reply: agent.Reply, message_id: str) -> None:
     )
     chosen = edited[edited["approve"]]
     with st.container(horizontal=True, gap="small"):
-        st.metric("Selected", f"{len(chosen)} of {len(edited)}", border=True)
-        st.metric("Order value", money(chosen["value"].sum()), border=True)
+        st.metric("已选订单", f"{len(chosen)} / {len(edited)}", border=True)
+        st.metric("订单总金额", money(chosen["value"].sum()), border=True)
         st.metric(
-            "Largest order",
+            "最大单笔金额",
             money(chosen["value"].max() if len(chosen) else 0),
             border=True,
-            help=f"Each order must stay under {money(agent.ORDER_CAP)}.",
+            help=f"每笔订单金额不得超过 {money(agent.ORDER_CAP)}。",
         )
 
     problem = agent.validate_orders(edited)
     if st.button(
-        f"Approve {len(chosen)} order{'s' if len(chosen) != 1 else ''}",
+        f"批准 {len(chosen)} 笔订单",
         icon=":material/check:",
         type="primary",
         disabled=chosen.empty,
@@ -641,16 +651,10 @@ def restock_canvas(reply: agent.Reply, message_id: str) -> None:
                 {
                     "role": "assistant",
                     "id": new_id(),
-                    "note": f":green-badge[:material/task_alt: Approved] You approved "
-                    f"**{len(chosen)} purchase orders worth {money(chosen['value'].sum())}**. "
-                    "They're in the purchasing queue"
-                    + (
-                        ", and the other one stays as a draft."
-                        if drafts == 1
-                        else f", and the other {drafts} stay as drafts."
-                        if drafts
-                        else "."
-                    ),
+                    "note": f":green-badge[:material/task_alt: 已批准] "
+                    f"**{len(chosen)} 笔采购订单**已进入采购队列，"
+                    f"总金额为 **{money(chosen['value'].sum())}**。"
+                    + (f"其余 {drafts} 笔仍为草稿。" if drafts else ""),
                 }
             )
             st.rerun()
@@ -658,15 +662,15 @@ def restock_canvas(reply: agent.Reply, message_id: str) -> None:
 
 def summary_canvas(reply: agent.Reply, message_id: str) -> None:
     summary: agent.Summary = reply.artifact
-    st.title(f"Weekly update, week of {summary.week}", anchor=False)
-    st.caption("Drafted from the certified KPIs. Edit it before you send it.")
+    st.title(f"经营周报 · {summary.week}当周", anchor=False)
+    st.caption("根据已认证的关键指标生成，请在发送前审阅。")
     kpi_grid(summary.kpis)
     with st.container(border=True):
         st.markdown(reply.answer)
     st.download_button(
-        "Download as Markdown",
+        "下载文本周报（Markdown）",
         summary.document,
-        file_name=f"weekly-update-{summary.week.lower().replace(' ', '-')}.md",
+        file_name=f"经营周报-{summary.week}.md",
         mime="text/markdown",
         icon=":material/download:",
     )
@@ -678,7 +682,7 @@ def file_canvas(reply: agent.Reply, message_id: str) -> None:
     st.caption(profile.summary)
     if profile.frame is None:
         return
-    tabs = ["Rows", "Columns"] + (["Chart"] if profile.series is not None else [])
+    tabs = ["数据行", "列概况"] + (["图表"] if profile.series is not None else [])
     rows, columns, *chart = st.tabs(tabs)
     with rows:
         st.dataframe(profile.frame, hide_index=True, height=420)
@@ -689,7 +693,7 @@ def file_canvas(reply: agent.Reply, message_id: str) -> None:
             st.echarts_chart(
                 charts.file_series(profile.series),
                 height=320,
-                alt=f"{profile.series.value} over time",
+                alt=f"{profile.series.value} 随时间的变化",
             )
 
 
@@ -697,11 +701,11 @@ def transcript() -> str:
     lines = []
     for message in messages():
         if message["role"] == "user":
-            lines.append(f"**You:** {message['text']}")
+            lines.append(f"**你** {message['text']}")
         elif "note" in message:
             lines.append(
-                f"**Cairn Analyst:** {re.sub(r':[a-z-]+\[[^\]]*\]', '', message['note']).strip()}"
+                f"**凯恩智能分析助手** {re.sub(r':[a-z-]+\[[^\]]*\]', '', message['note']).strip()}"
             )
         else:
-            lines.append(f"**Cairn Analyst:** {message['reply'].answer}")
+            lines.append(f"**凯恩智能分析助手** {message['reply'].answer}")
     return "\n\n".join(lines) + "\n"

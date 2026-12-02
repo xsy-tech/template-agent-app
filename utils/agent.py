@@ -55,27 +55,27 @@ class Reply:
 
 
 SUGGESTIONS = {
-    ":material/trending_down: Why West revenue fell": "Why did net revenue in the West fall last week?",
-    ":material/sell: Compare prices": "Compare three price scenarios for the Summit down jacket",
-    ":material/inventory: Draft restock orders": "Draft purchase orders for items at risk of stocking out",
-    ":material/summarize: Summarize the week": "Summarize last week for the leadership update",
+    ":material/trending_down: 西区营收为何下降": "上周西区的净营收为什么下降？",
+    ":material/sell: 比较定价方案": "比较巅峰羽绒服的三种定价方案",
+    ":material/inventory: 起草补货订单": "为有缺货风险的商品起草采购订单",
+    ":material/summarize: 总结上周经营情况": "为管理层总结上周经营情况",
 }
 FOLLOWUPS = {
     **SUGGESTIONS,
-    ":material/inventory: Restock the jacket": "Draft purchase orders to restock the Summit down jacket",
+    ":material/inventory: 为羽绒服补货": "为巅峰羽绒服起草补货订单",
 }
 
 # Requests from before the session, oldest first, so the recent chats aren't empty
 EARLIER_CHATS = [
-    "Summarize last week for the leadership update",
-    "Compare three price scenarios for the Summit down jacket",
+    "为管理层总结上周经营情况",
+    "比较巅峰羽绒服的三种定价方案",
 ]
 
 ROUTES: list[tuple[Kind, str]] = [
-    ("pricing", r"price|pricing|scenario|elastic|discount|markdown|simulat"),
-    ("restock", r"restock|reorder|replenish|purchase|stock|inventory|\border"),
-    ("summary", r"summar|leadership|update|brief|recap|report|kpi"),
-    ("revenue", r"revenue|sales|fell|fall|drop|declin|down|why|west"),
+    ("pricing", r"price|pricing|scenario|elastic|discount|markdown|simulat|价格|定价|售价|降价|涨价|提价|折扣|价格弹性"),
+    ("restock", r"restock|reorder|replenish|purchase|stock|inventory|\border|补货|采购|缺货|库存|备货"),
+    ("summary", r"summar|leadership|update|brief|recap|report|kpi|周报|总结|简报|汇报|管理层|经营概况|经营指标"),
+    ("revenue", r"revenue|sales|fell|fall|drop|declin|down|why|west|营收|收入|销售|收益|西区|西部"),
 ]
 
 
@@ -116,65 +116,58 @@ def revenue_reply() -> Reply:
         ["channel", "category", "previous", "last", "change"]
     ]
 
-    answer = f"""\
-**Net revenue in the West fell {pct(change.change_pct, signed=False)} last week, to \
-{money(change.revenue)}**, {money(-change.change)} less than the week before. Two things \
-explain most of it:
-
-1. **The {data.STOCKOUT_ITEM} sold out online.** The {data.STOCKOUT_DC} distribution \
-center ran out on Tuesday, and outerwear revenue online fell {money(-stockout.change)}. \
-Product page views held steady, so these are lost sales, not lost interest.
-2. **A wholesale order slipped a week.** {data.WHOLESALE_ACCOUNT}' camping order \
-({data.SLIPPED_PO}, {money(data.WHOLESALE_SLIP)}) moved to this week, so wholesale \
-camping fell {money(-slip.change)}. That's timing, not lost revenue.
-
-The {data.LAUNCH_ITEM} launch offset part of it: footwear rose {money(launch.change)}. \
-Everything else moved {signed_money(other.change)}, within its normal weekly range.
-
-Restocking the jacket is the fastest fix. I can draft the purchase orders, or compare \
-price scenarios for when it's back."""
+    answer = (
+        f"**上周西区净营收下降 {pct(change.change_pct, signed=False)}，降至 "
+        f"{money(change.revenue)}**，比前一周少 {money(-change.change)}。主要有两个原因。\n\n"
+        f"1. **{data.STOCKOUT_ITEM}线上售罄。** {data.STOCKOUT_DC}配送中心周二断货，"
+        f"线上外套营收减少 {money(-stockout.change)}。商品页浏览量保持稳定，销售减少主要源于缺货。\n"
+        f"2. **一笔批发订单延后了一周。** {data.WHOLESALE_ACCOUNT} 的露营用品订单"
+        f"（{data.SLIPPED_PO}，{money(data.WHOLESALE_SLIP)}）推迟到本周，"
+        f"上周露营用品批发营收因此减少 {money(-slip.change)}。\n\n"
+        f"{data.LAUNCH_ITEM}上市带动鞋类营收增加 {money(launch.change)}，抵消了部分降幅。"
+        f"其他业务合计变动 {signed_money(other.change)}，处于正常周度波动范围。\n\n"
+        "可以先为羽绒服补货，再比较到货后的定价方案。"
+    )
 
     steps = [
         Step(
-            "Read the metric definition",
-            "Reading the metric definition",
+            "已读取指标定义",
+            "正在读取指标定义",
             0.9,
-            "**Net revenue** is gross sales minus returns and discounts, excluding tax. "
-            "It's the certified definition the revenue dashboard uses.",
+            "**净营收**为销售总额扣除退货和折扣后的金额，不含税。营收仪表盘使用同一认证口径。",
         ),
         Step(
-            "Queried weekly revenue for the West",
-            "Querying weekly revenue for the West",
+            "已查询西区周度营收",
+            "正在查询西区周度营收",
             2.1,
-            f"12 weeks · 3 channels · 5 categories · {len(change.by_cell) * 12} rows",
+            f"12 周 · 3 个渠道 · 5 个品类 · {len(change.by_cell) * 12} 行",
             code=REVENUE_SQL,
         ),
         Step(
-            "Broke the change down by channel and category",
-            "Breaking the change down",
+            "已按渠道和品类拆解变动",
+            "正在拆解营收变动",
             1.6,
-            f"Week of {week} against the week before. The biggest moves:",
+            f"{week}当周与前一周相比，变动最大的渠道和品类如下。",
             table=movers,
         ),
         Step(
-            "Checked inventory and the order log",
-            "Checking inventory and the order log",
+            "已核对库存和订单记录",
+            "正在核对库存和订单记录",
             1.4,
-            f"- {data.STOCKOUT_ITEM}: 0 units at {data.STOCKOUT_DC} since Tuesday, page "
-            f"views flat\n- {data.SLIPPED_PO} from {data.WHOLESALE_ACCOUNT}: ship date "
-            "moved by one week",
+            f"- {data.STOCKOUT_ITEM}自周二起在{data.STOCKOUT_DC}配送中心库存为零，商品页浏览量持平。\n"
+            f"- {data.WHOLESALE_ACCOUNT} 的订单 {data.SLIPPED_PO} 延后一周发货。",
         ),
     ]
     return Reply(
         "revenue",
-        "Why West revenue fell",
+        "西区营收为何下降",
         answer,
         steps,
         artifact=change,
         followups=followups(
-            ":material/inventory: Restock the jacket",
-            ":material/sell: Compare prices",
-            ":material/summarize: Summarize the week",
+            ":material/inventory: 为羽绒服补货",
+            ":material/sell: 比较定价方案",
+            ":material/summarize: 总结上周经营情况",
         ),
     )
 
@@ -186,48 +179,37 @@ def pricing_reply() -> Reply:
     cut, current, raised = outcomes
     best = max(outcomes, key=lambda o: o.p(50))
 
-    def describe(o: pricing.Outcome) -> str:
-        price = f"**${o.price:.0f}** ({'current' if o is current else o.label})"
-        if o is cut:
-            return (
-                f"{price} would sell the most, about {o.units_sold:,.0f} jackets, but the "
-                f"Reno restock only lands next week, so about {o.lost_units:,.0f} jackets "
-                f"of demand go unmet. Median margin {money(o.p(50))}."
-            )
-        if o is current:
-            return (
-                f"{price} sells about {o.units_sold:,.0f} jackets for a median margin of "
-                f"{money(o.p(50))}."
-            )
-        text = (
-            f"{price} sells about {o.units_sold:,.0f} jackets for a median margin of "
-            f"{money(o.p(50))}."
+    def describe(outcome: pricing.Outcome) -> str:
+        label = "现价" if outcome is current else outcome.label
+        description = (
+            f"**${outcome.price:.0f}**（{label}）预计售出约 {outcome.units_sold:,.0f} 件，"
+            f"毛利中位数为 {money(outcome.p(50))}。"
         )
-        if o.p(10) > current.p(50):
-            text += f" Even its weak case (P10, {money(o.p(10))}) beats today's median."
-        return text
+        if outcome is cut:
+            description += (
+                f"该方案销量最高，但里诺配送中心下周才到货，"
+                f"预计约有 {outcome.lost_units:,.0f} 件需求无法满足。"
+            )
+        if outcome is raised and outcome.p(10) > current.p(50):
+            description += f"即使在第 10 百分位情形下（{money(outcome.p(10))}），毛利也超过现价方案的中位数。"
+        return description
 
     if best is current:
         lead = (
-            f"**Keep the price at ${current.price:.0f}.** It has the highest median gross "
-            f"margin over the next eight weeks, {money(current.p(50))}."
+            f"**建议维持现价 ${current.price:.0f}。**"
+            f"该方案未来八周的毛利中位数最高，为 {money(current.p(50))}。"
         )
         trade_off = ""
     else:
         gap = best.p(50) - current.p(50)
-        verb = "Raising" if best.price > current.price else "Cutting"
+        action = "提价" if best.price > current.price else "降价"
         lead = (
-            f"**{verb} the price to ${best.price:.0f} earns the most: a median gross "
-            f"margin of {money(best.p(50))} over the next eight weeks**, "
-            f"{money(gap)} more than today's ${current.price:.0f}."
+            f"**{action}至 ${best.price:.0f} 时，未来八周的毛利中位数最高，为 {money(best.p(50))}。**"
+            f"比维持现价 ${current.price:.0f} 多 {money(gap)}。"
         )
         fewer = current.units_sold - best.units_sold
         trade_off = (
-            (
-                f"\n\nThe catch: it sells about {fewer:,.0f} fewer jackets at the start "
-                f"of peak season. If keeping customers matters more than {money(gap)} of "
-                f"margin, hold at ${current.price:.0f}."
-            )
+            f"\n\n代价是旺季初预计少卖约 {fewer:,.0f} 件。若优先维持销量，可以保留现价。"
             if fewer > 0
             else ""
         )
@@ -235,52 +217,51 @@ def pricing_reply() -> Reply:
     answer = (
         lead
         + "\n\n"
-        + "\n".join(f"- {describe(o)}" for o in (raised, current, cut))
+        + "\n".join(f"- {describe(outcome)}" for outcome in (raised, current, cut))
         + trade_off
-        + "\n\nAll three use the same simulated futures, so the differences come from "
-        "the price alone."
+        + "\n\n三个方案使用同一组模拟情景，结果差异来自价格变化。"
     )
     steps = [
         Step(
-            "Loaded the demand model",
-            "Loading the demand model",
+            "已加载需求模型",
+            "正在加载需求模型",
             1.1,
-            f"Price elasticity {data.JACKET.elasticity} ± {data.JACKET.elasticity_sd}, "
-            f"fit on two seasons of weekly sales. {data.JACKET.weekly_demand:.0f} units a "
-            f"week at ${data.JACKET.price:.0f}.",
+            f"根据两个销售季的周度数据，估计价格弹性为 {data.JACKET.elasticity} ± "
+            f"{data.JACKET.elasticity_sd}。在 ${data.JACKET.price:.0f} 价位，"
+            f"每周需求为 {data.JACKET.weekly_demand:.0f} 件。",
         ),
         Step(
-            "Checked supply",
-            "Checking supply",
+            "已核对供货量",
+            "正在核对供货量",
             1.0,
-            f"{data.JACKET_SUPPLY[0]} units available this week, then "
-            f"{data.JACKET_SUPPLY[1]} a week once the Reno restock lands.",
+            f"本周可供 {data.JACKET_SUPPLY[0]} 件，里诺配送中心补货到仓后每周可供 "
+            f"{data.JACKET_SUPPLY[1]} 件。",
         ),
         Step(
-            f"Simulated {pricing.RUNS:,} futures for each price",
-            f"Simulating {pricing.RUNS:,} futures for each price",
+            f"已为每种价格模拟 {pricing.RUNS:,} 次",
+            f"正在为每种价格模拟 {pricing.RUNS:,} 次",
             2.4,
-            f"{pricing.RUNS * len(outcomes):,} runs of {pricing.WEEKS} weeks in "
-            f"{elapsed * 1000:.0f} ms, with the same random futures for every price.",
+            f"用时 {elapsed * 1000:.0f} 毫秒，共完成 {pricing.RUNS * len(outcomes):,} 次 "
+            f"{pricing.WEEKS} 周模拟，各价格使用相同的随机情景。",
             code=inspect.getsource(pricing.simulate),
             language="python",
         ),
         Step(
-            "Compared margin and risk",
-            "Comparing margin and risk",
+            "已比较毛利与风险",
+            "正在比较毛利与风险",
             0.8,
-            " · ".join(f"${o.price:.0f}: P50 {money(o.p(50))}" for o in outcomes),
+            " · ".join(f"${o.price:.0f}（毛利中位数 {money(o.p(50))}）" for o in outcomes),
         ),
     ]
     return Reply(
         "pricing",
-        "Summit jacket price scenarios",
+        "巅峰羽绒服定价方案",
         answer,
         steps,
         artifact=outcomes,
         followups=followups(
-            ":material/inventory: Restock the jacket",
-            ":material/trending_down: Why West revenue fell",
+            ":material/inventory: 为羽绒服补货",
+            ":material/trending_down: 西区营收为何下降",
         ),
     )
 
@@ -311,57 +292,55 @@ def restock_reply() -> Reply:
     urgent = table.iloc[0]
     flagged = table[table["new_supplier"]]
     arrival = urgent["lead_days"]
-    answer = f"""\
-**I drafted {len(table)} purchase orders worth {money(table["value"].sum())} to cover the \
-next six weeks.** Nothing is ordered until you approve them.
-
-The **{urgent["item"]} at {urgent["dc"]}** is the most urgent: it's out of stock, and an \
-order approved today arrives in {arrival} days. I sized it at \
-{urgent["order_qty"]:,} units ({urgent["order_qty"] // urgent["case_pack"]} cases), six \
-weeks of demand."""
+    answer = (
+        f"**已起草 {len(table)} 笔采购订单，总金额 {money(table['value'].sum())}，"
+        f"用于覆盖未来六周的需求。** 批准后才会提交订单。\n\n"
+        f"**{urgent['dc']}配送中心的{urgent['item']}**最紧急，当前已断货。"
+        f"若今天批准，预计 {arrival} 天后到货。建议订购 {urgent['order_qty']:,} 件"
+        f"（{urgent['order_qty'] // urgent['case_pack']} 箱），可覆盖六周需求。"
+    )
     if not flagged.empty:
         item = flagged.iloc[0]
         answer += (
-            f"\n\nThe **{item['item']}** comes from {item['supplier']}, a new supplier, "
-            "so I left it unchecked for you to review."
+            f"\n\n**{item['item']}**由新供应商 {item['supplier']} 供货，"
+            "请审核后自行勾选。"
         )
-    answer += "\n\nCheck the quantities, then approve the orders you want to place."
+    answer += "\n\n请核对数量，再批准要提交的采购订单。"
 
     steps = [
         Step(
-            "Found items at risk of stocking out",
-            "Looking for items at risk of stocking out",
+            "已找到有缺货风险的商品",
+            "正在查找有缺货风险的商品",
             1.3,
-            f"{len(table)} of 412 item and distribution center pairs have under three "
-            "weeks of stock.",
+            f"412 个商品与配送中心组合中，有 {len(table)} 个组合的库存不足三周。",
         ),
         Step(
-            "Forecast six weeks of demand",
-            "Forecasting six weeks of demand",
+            "已预测未来六周的需求",
+            "正在预测未来六周的需求",
             1.5,
-            "Weekly forecast from the demand model, net of stock on hand and on order.",
+            "根据需求模型的周度预测计算，并扣除现有库存和在途库存。",
             table=table[["item", "dc", "on_hand", "on_order", "weekly_forecast"]],
         ),
         Step(
-            "Sized each order to whole cases",
-            "Sizing each order",
+            "已将订购数量调整为整箱",
+            "正在计算订购数量",
             0.9,
-            "Rounded up to the supplier's case pack, so every order ships as full cases.",
+            "按供应商的装箱规格向上取整，确保每笔订单都按整箱发货。",
         ),
         Step(
-            "Checked guardrails",
-            "Checking guardrails",
+            "已检查采购限制",
+            "正在检查采购限制",
             0.8,
             guardrail_check(table, flagged),
         ),
     ]
     return Reply(
         "restock",
-        "Restock orders",
+        "补货订单",
         answer,
         steps,
         artifact=Proposals(table),
-        followups=followups(":material/summarize: Summarize the week"),
+        followups=followups(":material/summarize: 总结上周经营情况"),
     )
 
 
@@ -371,16 +350,14 @@ ORDER_CAP = 300_000
 def guardrail_check(table: pd.DataFrame, flagged: pd.DataFrame) -> str:
     over = table[table["value"] > ORDER_CAP]
     cap = (
-        f"Every order is under the {money(ORDER_CAP)} cap."
+        f"所有订单均在 {money(ORDER_CAP)} 的单笔限额内。"
         if over.empty
-        else f"{len(over)} {'order is' if len(over) == 1 else 'orders are'} over the "
-        f"{money(ORDER_CAP)} cap."
+        else f"{len(over)} 笔订单超过 {money(ORDER_CAP)} 的单笔限额。"
     )
     suppliers = (
-        f" {len(flagged)} {'order comes' if len(flagged) == 1 else 'orders come'} from a "
-        "new supplier, so a person approves it."
+        f"有 {len(flagged)} 笔订单来自新供应商，需要人工批准。"
         if len(flagged)
-        else " No new suppliers."
+        else "本批订单均来自现有供应商。"
     )
     return cap + suppliers
 
@@ -389,14 +366,14 @@ def validate_orders(table: pd.DataFrame) -> str | None:
     """A problem with the orders people chose to approve, or None."""
     chosen = table[table["approve"]]
     if chosen.empty:
-        return "Select at least one order to approve."
+        return "请至少选择一笔要批准的订单。"
     for _, row in chosen.iterrows():
         if row["order_qty"] <= 0:
-            return f"Set a quantity for {row['item']} at {row['dc']}."
+            return f"请填写{row['dc']}配送中心的{row['item']}订购数量。"
         if row["order_qty"] % row["case_pack"]:
-            return f"Order {row['item']} in whole cases of {row['case_pack']}."
+            return f"{row['item']}须按整箱订购，每箱 {row['case_pack']} 件。"
         if row["order_qty"] * row["unit_cost"] > ORDER_CAP:
-            return f"{row['item']} at {row['dc']} is over the {money(ORDER_CAP)} order cap."
+            return f"{row['dc']}配送中心的{row['item']}订单金额超过单笔限额 {money(ORDER_CAP)}。"
     return None
 
 
@@ -417,57 +394,50 @@ def summary_reply() -> Reply:
     week = data.week_label(data.week_starts()[-1])
     restock = proposals()
 
-    answer = f"""\
-**Net revenue was {money(revenue.value)} last week, {pct(revenue.value / revenue.previous - 1)} \
-against the week before and {pct(revenue.value / revenue.plan - 1)} against plan.** Orders \
-moved {pct(orders.value / orders.previous - 1)}, and gross margin held at {margin.value:.1%}.
-
-- **West ({pct(change["West"])}):** the {data.STOCKOUT_ITEM} sold out online, and \
-{data.WHOLESALE_ACCOUNT}' order slipped a week. The {data.LAUNCH_ITEM} launch helped \
-footwear.
-- **Central ({pct(change["Central"])}) and East ({pct(change["East"])}):** in line with \
-the season.
-
-**Next steps:** approve the jacket restock ({money(restock["value"].sum())} across \
-{len(restock)} orders), and expect the slipped wholesale order to land this week."""
-    document = f"# Weekly update, week of {week}\n\n{answer}\n"
+    answer = (
+        f"**上周净营收为 {money(revenue.value)}，较前一周 "
+        f"{pct(revenue.value / revenue.previous - 1)}，较计划 "
+        f"{pct(revenue.value / revenue.plan - 1)}。**"
+        f"订单量较前一周变动 {pct(orders.value / orders.previous - 1)}，"
+        f"毛利率维持在 {margin.value:.1%}。\n\n"
+        f"- **西区（{pct(change['West'])}）**。{data.STOCKOUT_ITEM}线上售罄，"
+        f"{data.WHOLESALE_ACCOUNT} 的订单推迟了一周。{data.LAUNCH_ITEM}上市带动了鞋类营收。\n"
+        f"- **中区（{pct(change['Central'])}）和东区（{pct(change['East'])}）**。"
+        "表现符合季节规律。\n\n"
+        f"**后续事项**。审核羽绒服补货建议（共 {len(restock)} 笔，"
+        f"金额 {money(restock['value'].sum())}），并跟进预计本周发货的批发订单。"
+    )
+    document = f"# 经营周报 · {week}当周\n\n{answer}\n"
     steps = [
         Step(
-            "Pulled the certified KPIs",
-            "Pulling the certified KPIs",
+            "已提取认证指标",
+            "正在提取认证指标",
             1.2,
-            "Net revenue, orders, average order, and gross margin, from the revenue "
-            "dashboard's definitions.",
+            "净营收、订单量、客单价和毛利率均采用营收仪表盘的口径。",
         ),
         Step(
-            "Compared them to last week and the plan",
-            "Comparing to last week and the plan",
+            "已与前一周和计划比较",
+            "正在与前一周和计划比较",
             1.0,
             " · ".join(
                 f"{k.label} {pct(k.value / k.previous - 1)}" for k in (revenue, orders)
             ),
         ),
         Step(
-            "Explained the biggest change",
-            "Explaining the biggest change",
+            "已解释主要变动",
+            "正在解释主要变动",
             1.6,
-            "The West accounts for most of the change. Reused this week's analysis of "
-            "its revenue.",
+            "西区贡献了大部分变动，沿用本周的西区营收分析。",
         ),
-        Step(
-            "Drafted the update",
-            "Drafting the update",
-            0.9,
-            "Four sentences and two bullets.",
-        ),
+        Step("已起草周报", "正在起草周报", 0.9, "汇总区域表现和后续事项。"),
     ]
     return Reply(
         "summary",
-        "Weekly leadership update",
+        "管理层经营周报",
         answer,
         steps,
         artifact=Summary(kpis, document, week),
-        followups=followups(":material/trending_down: Why West revenue fell"),
+        followups=followups(":material/trending_down: 西区营收为何下降"),
     )
 
 
@@ -476,8 +446,8 @@ def file_reply(text: str, attachments: list[files.Attachment]) -> Reply:
     lead = profiles[0]
     steps = [
         Step(
-            f"Read {p.name}",
-            f"Reading {p.name}",
+            f"已读取 {p.name}",
+            f"正在读取 {p.name}",
             0.8,
             p.summary,
             table=p.columns if p.columns is not None else None,
@@ -487,15 +457,15 @@ def file_reply(text: str, attachments: list[files.Attachment]) -> Reply:
     if lead.frame is not None and lead.series is not None:
         steps.append(
             Step(
-                "Found a time series",
-                "Looking for a time series",
+                "已找到时间序列",
+                "正在查找时间序列",
                 0.9,
-                f"`{lead.series.value}` over `{lead.series.date}`, {lead.series.points} points.",
+                f"按 `{lead.series.date}` 查看 `{lead.series.value}`，共 {lead.series.points} 个数据点。",
             )
         )
     answer = files.describe(lead, text)
     if len(profiles) > 1:
-        answer += f"\n\nYou attached {len(profiles)} files. I profiled each one in the steps above."
+        answer += f"\n\n已分析全部 {len(profiles)} 个附件，可在上方展开查看各文件概况。"
     return Reply(
         "file",
         lead.name,
@@ -508,26 +478,25 @@ def file_reply(text: str, attachments: list[files.Attachment]) -> Reply:
 
 def help_reply() -> Reply:
     answer = (
-        "This demo plays back a few analyses of Cairn's sales, demand, and inventory "
-        "data, so it can't answer that one yet. It doesn't call a model.\n\n"
-        "Try one of the questions below, or attach a CSV, and I'll profile and chart it."
+        "这个问题暂时没有对应的演示分析。这里可以分析凯恩的销售、需求和库存数据。\n\n"
+        "可以试试下方的问题，或上传表格文件（CSV）查看数据概况和图表。"
     )
     steps = [
         Step(
-            "Matched the request to the demo's analyses",
-            "Reading the request",
+            "已匹配演示分析",
+            "正在读取问题",
             0.6,
-            "No scripted analysis matches. Real agents would plan their own tool calls here.",
+            "当前问题未匹配到预设分析流程。",
         )
     ]
-    return Reply("help", "Getting started", answer, steps, followups=SUGGESTIONS)
+    return Reply("help", "使用帮助", answer, steps, followups=SUGGESTIONS)
 
 
 REVENUE_SQL = """\
 select week, channel, category,
        sum(net_revenue) as net_revenue,
        sum(orders) as orders
-from cairn.sales.revenue        -- semantic view
+from cairn.sales.revenue        -- 语义视图
 where region = 'West'
   and week >= dateadd(week, -12, current_date)
 group by all"""

@@ -1,0 +1,242 @@
+<span id="app-zh-cn" hidden></span>
+<style>
+  [data-testid="stElementContainer"]:has(#app-zh-cn) {
+    display: none;
+  }
+</style>
+<script>
+(() => {
+  document.documentElement.lang = "zh-CN";
+  if (window.cairnChineseObserver) return;
+
+  // Streamlit's built-in controls use English strings in the pinned frontend.
+  const labels = new Map(Object.entries({
+    "Add row": "新增行",
+    "Also record audio": "同时录制音频",
+    "Allow": "允许",
+    "and": " 和 ",
+    "Apply": "应用",
+    "Are you sure you want to clear the app's function caches?": "确定要清除应用的函数缓存吗？",
+    "Auto rerun": "自动重新运行",
+    "Browse files": "浏览文件",
+    "Cancel": "取消",
+    "Cancel recording": "取消录制",
+    "Chat message from assistant": "分析助手的消息",
+    "Chat message from user": "你的消息",
+    "Clear": "清除",
+    "Clear cache": "清除缓存",
+    "Clear cache?": "清除缓存？",
+    "Clear caches": "清除缓存",
+    "Clear search": "清除搜索",
+    "Close": "关闭",
+    "Close Search": "关闭搜索",
+    "Collapse sidebar": "收起侧栏",
+    "Collapse": "收起",
+    "Columns": "列",
+    "Confirm": "确认",
+    "Connecting…": "正在连接…",
+    "Connecting...": "正在连接…",
+    "Copied": "已复制",
+    "Copy": "复制",
+    "Copy column name": "复制列名",
+    "Copy to clipboard": "复制到剪贴板",
+    "Copy Vega-Lite spec": "复制图表配置",
+    "Copy version to clipboard": "复制版本号",
+    "Dark": "深色",
+    "Data": "数据",
+    "Dataframe column menu": "表格列菜单",
+    "Delete row(s)": "删除选中的行",
+    "Deploy": "部署",
+    "Deploy now": "立即部署",
+    "Deploy on your own hardware or cloud service": "部署到自己的设备或云服务",
+    "Deploy this app using...": "选择此应用的部署方式",
+    "Deploy unlimited private apps with role-based sharing": "部署不限数量的私有应用，按角色共享",
+    "Deploy unlimited public apps": "部署不限数量的公开应用",
+    "Dismiss": "关闭",
+    "Download": "下载",
+    "Download as CSV": "下载表格文件（CSV）",
+    "Download as PNG": "下载图片（PNG）",
+    "Drop file here": "将文件拖到这里",
+    "Drop files here": "将文件拖到这里",
+    "Drag and drop file here": "将文件拖到这里",
+    "Drag and drop files here": "将文件拖到这里",
+    "Drag and drop your file here": "将文件拖到这里",
+    "Drag and drop your files here": "将文件拖到这里",
+    "Error": "错误",
+    "Enterprise-level security, support, and fully managed infrastructure": "企业级安全与支持，提供全托管基础设施",
+    "Explore and learn from Streamlit’s community and popular apps": "浏览热门应用，向 Streamlit 社区学习",
+    "Exit fullscreen": "退出全屏",
+    "Expand": "展开",
+    "Expand sidebar": "展开侧栏",
+    "Feedback rating": "回复反馈",
+    "File type not allowed.": "不支持此文件类型。",
+    "File change.": "文件已更改。",
+    "File upload": "上传文件",
+    "file upload": "上传文件",
+    "Filter": "筛选",
+    "For community, always free": "面向社区，永久免费",
+    "For custom deployment": "自定义部署",
+    "For enterprise": "面向企业",
+    "For personal hobbies and learning": "适合个人兴趣与学习",
+    "Fullscreen": "全屏",
+    "Hide all": "全部隐藏",
+    "Hide column": "隐藏此列",
+    "Hide data": "隐藏数据",
+    "Integrate with Snowflake’s full data stack": "集成 Snowflake 数据工具",
+    "Learn more": "了解更多",
+    "Light": "浅色",
+    "Link to heading": "跳转到标题",
+    "Loading": "正在加载",
+    "Loading...": "正在加载…",
+    "Loading…": "正在加载…",
+    "Logo": "凯恩标识",
+    "Made with Streamlit v": "由 Streamlit 提供支持，版本 ",
+    "Main menu": "主菜单",
+    "Maximize": "最大化",
+    "Minimize": "最小化",
+    "No data": "暂无数据",
+    "No results": "未找到结果",
+    "Next Result": "下一条结果",
+    "Open": "打开",
+    "Open sidebar": "打开侧栏",
+    "Other platforms": "其他平台",
+    "Please wait...": "请稍候…",
+    "Print": "打印",
+    "Previous result": "上一条结果",
+    "Previous Result": "上一条结果",
+    "Read only": "只读",
+    "Record screen": "录制屏幕",
+    "Record a screencast": "录制屏幕",
+    "Remove": "移除",
+    "Remove file": "移除文件",
+    "Rerun": "重新运行",
+    "Reset": "重置",
+    "Restore": "恢复",
+    "Running...": "正在运行…",
+    "Search": "搜索",
+    "Search...": "搜索…",
+    "Set up and maintain your own authentication, resources, and costs": "自行配置身份验证、管理资源和成本",
+    "Send message": "发送消息",
+    "Settings": "设置",
+    "Show all": "全部显示",
+    "Show data": "查看数据",
+    "Show/hide columns": "显示或隐藏列",
+    "Sidebar": "侧栏",
+    "Skip to main content": "跳到主要内容",
+    "Sort ascending": "升序排列",
+    "Sort descending": "降序排列",
+    "Start recording": "开始录制",
+    "Start recording!": "开始录制",
+    "Start trial": "开始试用",
+    "Stop": "停止",
+    "Stop response": "停止回复",
+    "Stop recording": "停止录制",
+    "Streamlit Community Cloud": "Streamlit 社区云",
+    "Submit recording": "提交录制",
+    "System": "跟随系统",
+    "Theme": "主题",
+    "This will remove all cached entries from functions using": "此操作将清除所有使用以下装饰器的函数缓存。",
+    "Thumbs down": "没有帮助",
+    "Thumbs up": "有帮助",
+    "Upload files": "上传文件",
+    "Upload file": "上传文件",
+    "Uploading...": "正在上传…",
+    "Vega visualization": "趋势图",
+    "Unable to deploy": "无法部署",
+    "WebM format": "WebM 格式",
+    "Yes": "确定",
+  }));
+
+  // Scope visible-text edits to framework chrome, excluding conversation and data cells.
+  const systemText = [
+    '[data-testid="stSkipToContent"]',
+    '[data-testid="stHeader"]',
+    '[data-testid="stMainMenuList"]',
+    '[data-testid="stMainMenuPopover"]',
+    '[data-testid="stAppDeployButton"]',
+    '[data-testid="stDialog"] section[role="dialog"]:has(> h2)',
+    '[data-testid^="stMenuVersion"]',
+    '[data-testid="stChatInput"]',
+    '[data-testid="stFileUploader"]',
+    '[data-testid="stElementToolbar"]',
+    '[data-testid^="stDataFrame"][data-testid$="Menu"]',
+    '[data-testid="stTooltipContent"]',
+    '[data-testid="stStatusWidget"]',
+    '[role="tooltip"]',
+    '[data-baseweb="popover"]',
+    '[data-baseweb="modal"]',
+  ].join(", ");
+  const attributes = ["aria-label", "alt", "title", "placeholder"];
+  const attributeSelector = ["main#stMain", ...attributes.map(name => `[${name}]`)].join(", ");
+
+  function translate(value) {
+    const label = value.trim();
+    if (labels.has(label)) return labels.get(label);
+
+    // Chart buttons append the app-provided chart description to the action.
+    const divider = label.indexOf(": ");
+    if (divider !== -1) {
+      const action = labels.get(label.slice(0, divider));
+      if (action) return `${action}：${label.slice(divider + 2)}`;
+    }
+    if (label.startsWith("Remove ")) return `移除 ${label.slice(7)}`;
+    if (label.startsWith("Clear cache for ")) return "清除该应用的缓存";
+    return value;
+  }
+
+  function translateAttributes(element) {
+    if (element.matches("main#stMain") && !element.hasAttribute("aria-label")) {
+      element.setAttribute("aria-label", "凯恩智能分析助手");
+    }
+    if (element.matches('[role="img"][translate="no"][aria-label$=" icon"]')) {
+      element.setAttribute("aria-hidden", "true");
+    }
+    for (const name of attributes) {
+      const value = element.getAttribute(name);
+      if (value === null) continue;
+      const translated = translate(value);
+      if (translated !== value) element.setAttribute(name, translated);
+    }
+  }
+
+  function translateText(node) {
+    if (!node.parentElement?.closest(systemText)) return;
+    if (node.parentElement.closest("code, pre, [translate='no'], svg")) return;
+    const translated = labels.get(node.data.trim());
+    if (translated) node.data = translated;
+  }
+
+  function translateSubtree(element) {
+    translateAttributes(element);
+    element.querySelectorAll(attributeSelector).forEach(translateAttributes);
+    const scopes = element.closest(systemText)
+      ? [element]
+      : Array.from(element.querySelectorAll(systemText)).filter(
+          scope => !scope.parentElement.closest(systemText)
+        );
+    for (const scope of scopes) {
+      const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) translateText(walker.currentNode);
+    }
+  }
+
+  translateSubtree(document.body);
+  window.cairnChineseObserver = new MutationObserver(mutations => {
+    for (const mutation of mutations) {
+      if (mutation.type === "attributes") translateAttributes(mutation.target);
+      if (mutation.type === "characterData") translateText(mutation.target);
+      for (const node of mutation.addedNodes) {
+        if (node.nodeType === Node.ELEMENT_NODE) translateSubtree(node);
+        if (node.nodeType === Node.TEXT_NODE) translateText(node);
+      }
+    }
+  });
+  window.cairnChineseObserver.observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: attributes,
+  });
+})();
+</script>

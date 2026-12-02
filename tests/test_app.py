@@ -37,19 +37,21 @@ def answers(at: AppTest) -> str:
 
 def test_welcome_renders(at: AppTest) -> None:
     assert not at.exception
-    assert at.title[0].value == "What should we look into today?"
+    assert at.title[0].value == "今天想分析什么？"
+    assert at.chat_input[0].placeholder == "询问销售、需求或库存情况"
 
 
 def test_revenue_question_explains_the_drop(at: AppTest) -> None:
-    ask(at, "Why did net revenue in the West fall last week?")
-    assert "Net revenue in the West fell" in answers(at)
-    assert {"Net revenue", "Orders", "Average order"} <= {m.label for m in at.metric}
+    ask(at, "为什么上周西区净营收下降了？")
+    assert "上周西区净营收下降" in answers(at)
+    assert "万美元" in answers(at)
+    assert {"净营收", "订单量", "客单价"} <= {m.label for m in at.metric}
 
 
 def test_pricing_compares_three_prices(at: AppTest) -> None:
     ask(at, "Compare three price scenarios for the Summit down jacket")
     labels = [m.label for m in at.metric]
-    assert labels == ["$224 (-10%)", "$249 today", "$274 (+10%)"]
+    assert labels == ["$224（-10%）", "$249（现价）", "$274（+10%）"]
 
 
 def recent_chats(at: AppTest) -> list[str]:
@@ -58,31 +60,31 @@ def recent_chats(at: AppTest) -> list[str]:
 
 def test_recent_chats_reopen_and_reorder(at: AppTest) -> None:
     assert recent_chats(at) == [
-        "Summit jacket price scenarios",
-        "Weekly leadership update",
+        "巅峰羽绒服定价方案",
+        "管理层经营周报",
     ]
-    next(b for b in at.button if b.label == "Weekly leadership update").click().run()
-    assert {"Net revenue", "Orders"} <= {m.label for m in at.metric}
-    assert recent_chats(at)[1] == "**Weekly leadership update**"
+    next(b for b in at.button if b.label == "管理层经营周报").click().run()
+    assert {"净营收", "订单量"} <= {m.label for m in at.metric}
+    assert recent_chats(at)[1] == "**管理层经营周报**"
 
     at.sidebar.button[0].click().run()
     ask(at, "Why did net revenue in the West fall last week?")
-    assert recent_chats(at)[0] == "**Why West revenue fell**"
+    assert recent_chats(at)[0] == "**西区营收为何下降**"
     assert len(recent_chats(at)) == 3
 
 
 def test_followups_send_their_prompt(at: AppTest) -> None:
     ask(at, "Why did net revenue in the West fall last week?")
     followup = next(p for p in at.pills if p.key.startswith("followup_"))
-    followup.set_value(":material/sell: Compare prices").run()
+    followup.set_value(":material/sell: 比较定价方案").run()
     assert not at.exception
     labels = [m.label for m in at.metric]
-    assert labels[-3:] == ["$224 (-10%)", "$249 today", "$274 (+10%)"]
+    assert labels[-3:] == ["$224（-10%）", "$249（现价）", "$274（+10%）"]
 
 
 def test_unknown_requests_get_help(at: AppTest) -> None:
     ask(at, "What's the weather in Reno?")
-    assert "can't answer that one yet" in answers(at)
+    assert "这个问题暂时没有对应的演示分析" in answers(at)
 
 
 def test_routing() -> None:
@@ -90,6 +92,10 @@ def test_routing() -> None:
     assert agent.route("Summarize the week", []) == "summary"
     assert agent.route("What if we cut the price?", []) == "pricing"
     assert agent.route("Why did sales drop?", []) == "revenue"
+    assert agent.route("为有缺货风险的商品起草采购订单", []) == "restock"
+    assert agent.route("为管理层总结上周经营情况", []) == "summary"
+    assert agent.route("比较 巅峰羽绒服的三种定价方案", []) == "pricing"
+    assert agent.route("上周西区的净营收为什么下降？", []) == "revenue"
 
 
 def test_orders_need_whole_cases_and_a_selection() -> None:
@@ -97,11 +103,11 @@ def test_orders_need_whole_cases_and_a_selection() -> None:
     assert agent.validate_orders(table) is None
     assert (
         agent.validate_orders(table.assign(approve=False))
-        == "Select at least one order to approve."
+        == "请至少选择一笔要批准的订单。"
     )
     odd = table.copy()
     odd.loc[0, "order_qty"] += 1
-    assert agent.validate_orders(odd).startswith("Order ")
+    assert "须按整箱订购" in agent.validate_orders(odd)
 
 
 def test_csv_profile_finds_the_series() -> None:
@@ -111,4 +117,4 @@ def test_csv_profile_finds_the_series() -> None:
     profile = files.profile(files.Attachment("sales.csv", "text/csv", len(csv), csv))
     assert profile.kind == "table"
     assert profile.series is not None and profile.series.value == "revenue"
-    assert "3 rows and 3 columns" in files.describe(profile, "")
+    assert "3 行、3 列" in files.describe(profile, "")
