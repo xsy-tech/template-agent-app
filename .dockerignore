@@ -1,0 +1,14 @@
+**
+!requirements.txt
+!streamlit_app.py
+!utils/
+!utils/*.py
+!static/
+!static/*.svg
+!static/*.html
+!.streamlit/
+!.streamlit/config.toml
+!config/
+!config/production/
+!config/production/.streamlit/
+!config/production/.streamlit/config.toml

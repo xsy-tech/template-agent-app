@@ -12,3 +12,29 @@ its own `requirements.txt`. All data is synthetic.
 
 The apps run on Streamlit Community Cloud, so one that has been idle may take a
 moment to wake up.
+
+## 本地开发
+
+在仓库根目录使用 Python 3.12 创建并启用虚拟环境，然后运行以下命令。
+
+```bash
+python -m pip install -r requirements.txt
+(cd config/development && python -m streamlit run ../../streamlit_app.py)
+```
+
+打开 <http://127.0.0.1:8501>。开发配置默认监听本机，保存代码时自动重跑，并在页面显示完整错误。如需使用工作空间分配的端口，在启动命令末尾加上 `--server.port` 和分配的端口号。
+
+## 生产部署
+
+从仓库根目录构建镜像并启动容器。以下命令将服务发布到宿主机回环地址，可由宿主机上的反向代理接入。
+
+```bash
+docker build -t agent-app:local .
+docker run -d --name agent-app --restart unless-stopped -p 127.0.0.1:8501:8501 agent-app:local
+curl --fail http://127.0.0.1:8501/_stcore/health
+docker inspect --format '{{.State.Health.Status}}' agent-app
+```
+
+容器以非 root 用户启动，默认读取 `config/production/.streamlit/config.toml`，关闭自动重跑、文件监听和浏览器错误详情。`/_stcore/health` 返回 `ok`，Docker 状态变为 `healthy` 后，即可打开 <http://127.0.0.1:8501>。正式发布使用可追溯到源码版本的镜像标签或摘要。部署网关需转发 WebSocket，应用在容器内默认使用 `8501` 端口和根路径，调整内部端口或路径时同步调整健康检查。
+
+两套环境通过各自的工作目录加载运行配置，应用入口旁的 `.streamlit/config.toml` 提供共用主题。敏感值由部署平台在运行时通过环境变量或只读挂载提供，例如将 Streamlit 密钥文件挂载到 `/app/config/production/.streamlit/secrets.toml`。模板使用合成数据，运行只需要应用容器。仓库约定见 [AGENTS.md](AGENTS.md)。

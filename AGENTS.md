@@ -13,9 +13,16 @@ Cairn Analyst is a self-contained Streamlit demo for chat-based analysis on synt
 
 Run these commands from the repository root in an activated Python virtual environment.
 
-- `python -m pip install -r requirements.txt` installs the runtime dependencies, including the pinned Streamlit preview wheel.
-- `python -m streamlit run streamlit_app.py` launches the app locally. Set `AGENT_APP_PACE=0` to skip simulated response delays.
+- `python -m pip install -r requirements.txt` installs the runtime dependencies for Python 3.12.
+- `(cd config/development && python -m streamlit run ../../streamlit_app.py)` launches the app with the development profile. Set `AGENT_APP_PACE=0` to skip simulated response delays.
 - `python -m pip install pytest` installs the test runner. Run `python -m pytest tests` for the full suite.
+
+## Deployment and Environment Configuration
+
+- Keep production container builds in the root `Dockerfile`. The image must start the app with the production profile, run as a non-root user, and report health through `/_stcore/health`. Keep `.dockerignore` aligned with the runtime files copied into the image.
+- Keep environment-specific defaults in `config/development/.streamlit/config.toml` and `config/production/.streamlit/config.toml`. Run Streamlit from the corresponding profile directory and keep shared theme settings in the app-level `.streamlit/config.toml`. Use development-only hot reload and detailed browser errors in the development profile.
+- Commit only non-sensitive defaults or placeholders. Inject credentials, database connection settings, and other environment-specific secrets at runtime. Keep local environment files and Streamlit secrets out of Git and the Docker build context.
+- Document local startup, image build and run commands, and the health check in `README.md`. Verify the documented local startup and the production container's health when changing deployment configuration.
 
 ## Database Configuration
 
