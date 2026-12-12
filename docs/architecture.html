@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#152e2b">
+  <meta name="description" content="凯恩智能分析助手的技术架构、计算流程和中文化实现">
+  <title>技术架构 · 凯恩智能分析助手</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f2ea;
+      --white: #fffdf7;
+      --ink: #192d2a;
+      --muted: #4d625d;
+      --line: #d7dfd4;
+      --deep: #132c29;
+      --accent: #bfe4a6;
+      --copper: #a44425;
+      --sans: "DM Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      --serif: "STIX Two Text", "Songti SC", "Noto Serif CJK SC", "SimSun", Georgia, serif;
+      --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 26px; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.72 var(--sans); }
+    a { color: inherit; text-underline-offset: .22em; }
+    a:hover { color: var(--copper); }
+    button { font: inherit; }
+    :focus-visible { outline: 3px solid #a7502c; outline-offset: 4px; }
+    :target { scroll-margin-top: 12px; }
+    h1, h2, h3, p { margin: 0; }
+    h2 { font: 700 clamp(2rem, 3.7vw, 3.15rem)/1.14 var(--serif); letter-spacing: -.035em; }
+    h3 { font-size: 1.15rem; line-height: 1.45; }
+    p + p { margin-top: .85rem; }
+    code, .tech { font: .9em/1.5 var(--mono); }
+    code { overflow-wrap: anywhere; }
+    [hidden] { display: none !important; }
+
+    .wrap { width: min(1240px, calc(100% - 96px)); margin-inline: auto; }
+    .skip {
+      position: absolute;
+      top: -100px;
+      left: 24px;
+      padding: .5rem 1rem;
+      background: var(--white);
+      z-index: 2;
+    }
+    .skip:focus { top: 12px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 25px 0; }
+    .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; font-weight: 700; }
+    .mark {
+      position: relative;
+      width: 32px;
+      height: 32px;
+      flex: 0 0 32px;
+      border-radius: 8px;
+      background: var(--deep);
+    }
+    .mark::before, .mark::after {
+      position: absolute;
+      content: "";
+      height: 4px;
+      border-radius: 50%;
+      background: var(--accent);
+      left: 8px;
+      width: 16px;
+      top: 19px;
+    }
+    .mark::after { left: 10px; top: 12px; width: 12px; }
+    .nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 25px; font-size: .88rem; }
+    .nav a { text-decoration: none; }
+
+    .hero {
+      position: relative;
+      display: grid;
+      grid-template-columns: .93fr 1.07fr;
+      gap: clamp(28px, 5vw, 74px);
+      align-items: center;
+      overflow: hidden;
+      padding: clamp(34px, 5.2vw, 77px);
+      border-radius: 22px;
+      isolation: isolate;
+      color: #f7f6eb;
+      background:
+        radial-gradient(ellipse at 91% 40%, #284c3c 0%, transparent 68%),
+        var(--deep);
+    }
+    .hero::before {
+      content: "";
+      z-index: -1;
+      position: absolute;
+      inset: 0;
+      opacity: .31;
+      background-image: linear-gradient(#69827630 1px, transparent 1px), linear-gradient(90deg, #69827630 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: linear-gradient(90deg, transparent 6%, #000 64%);
+    }
+    .kicker { display: block; font-size: .81rem; font-weight: 700; letter-spacing: .17em; color: var(--copper); }
+    .hero .kicker { color: var(--accent); margin-bottom: 1.5rem; }
+    .hero h1 { font: 700 clamp(3rem, 5.7vw, 5.7rem)/1.02 var(--serif); letter-spacing: -.065em; }
+    .hero h1 span { display: block; color: var(--accent); }
+    .hero .intro { color: #d6e3d9; font-size: clamp(.99rem, 1.4vw, 1.15rem); margin-top: 1.65rem; max-width: 32rem; }
+    .stack { display: flex; flex-wrap: wrap; gap: .65rem; list-style: none; padding: 0; margin: 2rem 0 0; }
+    .stack li { padding: .34rem .66rem; border: 1px solid #7ea3936e; border-radius: 5px; color: #e2eedd; font: .79rem/1.35 var(--mono); }
+    .diagram { margin: 0; min-width: 0; }
+    .diagram figcaption { color: #bcd1c4; display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: .82rem; }
+    .diagram figcaption::before { content: ""; width: 14px; height: 2px; background: var(--accent); }
+    .node {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 2px 10px;
+      padding: .64rem .85rem;
+      border: 1px solid #7796838c;
+      border-radius: 8px;
+      background: #203f37;
+    }
+    .node small { color: #cbdbcf; font-size: .76rem; }
+    .node.root { background: var(--accent); color: #18372c; border-color: var(--accent); }
+    .node.root small { color: #254c3e; }
+    .flow { display: grid; justify-items: center; height: 30px; position: relative; color: #c4d9ca; }
+    .flow::before { content: ""; width: 1px; height: 24px; background: #adc7b4; align-self: start; }
+    .flow::after { content: ""; position: absolute; bottom: 7px; width: 7px; height: 7px; border: solid #adc7b4; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+    .flow small { font-size: .71rem; position: absolute; left: calc(50% + 12px); top: 3px; white-space: nowrap; }
+    .diagram-end { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .diagram-end .node { display: block; }
+    .diagram-end small { display: block; }
+    .state-note { padding: .65rem .8rem; margin-top: 12px; border: 1px dashed #8ea99d; color: #d6e3da; border-radius: 7px; font-size: .82rem; }
+
+    .section { padding-top: clamp(48px, 7.2vw, 96px); }
+    .section-heading { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); align-items: end; gap: 16px 48px; padding-bottom: 25px; border-bottom: 1px solid var(--line); }
+    .section-heading p { color: var(--muted); max-width: 38rem; }
+    .scenario { display: grid; grid-template-columns: minmax(156px, .29fr) minmax(0, 1fr); margin-top: 22px; border: 1px solid var(--line); border-radius: 17px; overflow: hidden; background: var(--white); }
+    .scenario-nav { background: #e8ede1; border-right: 1px solid var(--line); padding: 14px; }
+    .scenario-nav button { width: 100%; display: block; background: transparent; border: 1px solid transparent; color: var(--ink); padding: .63rem .86rem; border-radius: 7px; text-align: left; cursor: pointer; margin-bottom: .2rem; font-weight: 650; }
+    .scenario-nav button:hover { background: #dce7d4; }
+    .scenario-nav button[aria-selected="true"] { color: var(--white); background: #23473d; }
+    .scenario-content { padding: clamp(20px, 3vw, 42px); min-width: 0; }
+    .example { color: var(--copper); font-weight: 700; margin-top: .4rem; }
+    .steps { list-style: none; counter-reset: steps; padding: 0; margin: 1.5rem 0 0; }
+    .steps li { position: relative; padding: 0 0 1.24rem 2.6rem; color: var(--muted); counter-increment: steps; }
+    .steps li::before { content: counter(steps); position: absolute; top: .04rem; left: 0; border-radius: 50%; display: grid; place-items: center; background: #e9eedf; color: #244a3d; width: 1.65rem; height: 1.65rem; font: 700 .77rem var(--mono); }
+    .steps li:not(:last-child)::after { content: ""; position: absolute; top: 1.88rem; bottom: .2rem; left: .81rem; width: 1px; background: var(--line); }
+    .steps li:last-child { padding-bottom: 0; }
+    .steps strong { display: block; color: var(--ink); }
+    .panel:not([hidden]) + .panel:not([hidden]) { margin-top: 1.6rem; }
+    .sources { display: flex; flex-wrap: wrap; gap: .3rem .8rem; border-top: 1px solid var(--line); margin-top: 1.35rem; padding-top: .7rem; color: var(--muted); }
+    .sources a { font-size: .82rem; overflow-wrap: anywhere; }
+
+    .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding-top: 22px; }
+    .card { padding: 1.35rem; display: flex; flex-direction: column; border-top: 3px solid #79a481; background: var(--white); border-radius: 7px 7px 12px 12px; box-shadow: 0 7px 20px #2841370c; }
+    .card:nth-child(3n + 2) { border-top-color: #b7674b; }
+    .card:nth-child(3n) { border-top-color: #667d78; }
+    .card p { margin-top: .55rem; color: var(--muted); }
+    .card .tech { display: inline-block; color: #466259; margin-bottom: .65rem; }
+    .card .sources { margin-top: auto; }
+    .card > p { padding-bottom: 1.2rem; }
+
+    .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 22px; }
+    .note { padding: 1.55rem; border: 1px solid var(--line); background: #e8ede1; border-radius: 12px; }
+    .note p { margin-top: .55rem; color: var(--muted); }
+    .footer { margin-top: clamp(48px, 7vw, 88px); padding: 26px 0 38px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 14px 38px; flex-wrap: wrap; color: var(--muted); font-size: .85rem; }
+
+    @media (max-width: 940px) {
+      .wrap { width: calc(100% - 48px); }
+      .hero { gap: 32px; }
+      .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .wrap { width: calc(100% - 32px); }
+      .topbar { align-items: flex-start; flex-direction: column; padding: 17px 0; gap: 10px; }
+      .nav { gap: 7px 17px; }
+      .hero { grid-template-columns: minmax(0, 1fr); padding: 24px 20px; border-radius: 16px; }
+      .hero .kicker { margin-bottom: .9rem; }
+      .hero h1 { font-size: clamp(2.7rem, 10vw, 4.8rem); }
+      .hero .intro { margin-top: 1rem; }
+      .stack { margin-top: 1rem; }
+      .section-heading, .notes { grid-template-columns: minmax(0, 1fr); }
+      .scenario { grid-template-columns: minmax(0, 1fr); }
+      .scenario-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; border-right: 0; border-bottom: 1px solid var(--line); padding: 9px; }
+      .scenario-nav button { margin-bottom: 0; }
+    }
+    @media (max-width: 475px) {
+      .cards { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media print {
+      :root { --paper: #fff; --white: #fff; }
+      @page { margin: 13mm; }
+      .wrap { width: 100%; }
+      .nav, .scenario-nav { display: none; }
+      .hero, .node, .note { color: #182e2b !important; background: #fff !important; border: 1px solid #a0b5a8; }
+      .hero { display: block; padding: 18px; }
+      .hero::before { display: none; }
+      .hero h1 { font-size: 32pt; }
+      .hero h1 span { display: inline; }
+      .hero *, .diagram small { color: inherit !important; }
+      .diagram { margin-top: 18px; }
+      .section { padding-top: 24px; }
+      .scenario { display: block; }
+      .panel[hidden] { display: block !important; }
+      .panel + .panel { margin-top: 1.6rem; }
+      .panel, .card, .note { break-inside: avoid; box-shadow: none; }
+      .cards, .notes { grid-template-columns: 1fr 1fr; }
+      .footer { margin-top: 30px; }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="topbar wrap">
+    <a class="brand" href="#top"><span class="mark" aria-hidden="true"></span>凯恩智能分析助手</a>
+    <nav class="nav" aria-label="文档目录">
+      <a href="#flow">请求流程</a>
+      <a href="#modules">组件职责</a>
+      <a href="#runtime">运行特性</a>
+    </nav>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <span class="kicker">技术架构</span>
+        <h1 id="title">从对话<span>到经营分析</span></h1>
+        <p class="intro">一个 Python 服务承载聊天界面、规则路由和数据计算。每次分析返回结构化结果，供聊天卡片和右侧分析面板共同展示。</p>
+        <ul class="stack" aria-label="核心技术栈">
+          <li>Streamlit 1.67.0 预览版</li>
+          <li>pandas</li>
+          <li>NumPy</li>
+          <li>ECharts</li>
+        </ul>
+      </div>
+      <figure class="diagram">
+        <figcaption>运行时数据流</figcaption>
+        <div class="node root"><strong>浏览器</strong><small>聊天、附件与图表</small></div>
+        <div class="flow" aria-label="通过 WebSocket 交互"><small>WebSocket</small></div>
+        <div class="node"><strong>Streamlit</strong><small>接收输入与渲染页面</small></div>
+        <div class="flow" aria-hidden="true"><small>文字或附件</small></div>
+        <div class="node"><strong>分析路由</strong><small>关键词匹配，附件优先</small></div>
+        <div class="flow" aria-hidden="true"><small>执行预设分析</small></div>
+        <div class="diagram-end">
+          <div class="node"><strong>营收与周报</strong><small>汇总合成经营数据</small></div>
+          <div class="node"><strong>定价模拟</strong><small>比较销量与毛利分布</small></div>
+          <div class="node"><strong>库存与补货</strong><small>计算订购数量并审核</small></div>
+          <div class="node"><strong>附件分析</strong><small>提取列概况与时间序列</small></div>
+        </div>
+        <p class="state-note">结果返回 Streamlit。对话、附件与审批状态随当前会话保存在服务端内存中。</p>
+      </figure>
+    </section>
+
+    <section class="section" id="flow" aria-labelledby="flow-title">
+      <div class="section-heading">
+        <h2 id="flow-title">一条请求怎样运行</h2>
+        <p>选择分析场景，查看从问题进入到结果出现在页面上的完整过程。</p>
+      </div>
+      <div class="scenario">
+        <div class="scenario-nav" aria-label="分析场景" hidden>
+          <button type="button" id="tab-revenue" aria-controls="panel-revenue">营收与周报</button>
+          <button type="button" id="tab-pricing" aria-controls="panel-pricing">定价模拟</button>
+          <button type="button" id="tab-stock" aria-controls="panel-stock">库存与补货</button>
+          <button type="button" id="tab-files" aria-controls="panel-files">附件分析</button>
+        </div>
+        <div class="scenario-content">
+          <article class="panel" id="panel-revenue">
+            <h3>按渠道与品类拆解营收变动</h3>
+            <p class="example">「为什么上周西区净营收下降了？」</p>
+            <ol class="steps">
+              <li><strong>提交问题</strong>应用从聊天输入框取得问题，将用户消息写入会话。首页建议和追问也会转换成普通问题。</li>
+              <li><strong>匹配营收规则</strong>路由按顺序匹配中英文关键词，调用西区营收分析。</li>
+              <li><strong>计算影响因素</strong>pandas 汇总最近 12 个完整周的合成数据，按渠道和品类比较前后两周。缺货、批发订单延期和新品上市来自预设演示事件。</li>
+              <li><strong>返回图表和明细</strong><code>Reply</code> 携带正文、步骤、分析数据和追问。界面用这份数据绘制指标和瀑布图，右侧面板还展示查询口径和示例 SQL。</li>
+            </ol>
+            <p class="sources"><a href="../streamlit_app.py">应用入口</a><a href="../utils/agent.py">分析路由和回复</a><a href="../utils/data.py">营收与周报计算</a></p>
+          </article>
+          <article class="panel" id="panel-pricing">
+            <h3>用同一组模拟情景比较价格</h3>
+            <p class="example">「比较巅峰羽绒服的三种定价方案」</p>
+            <ol class="steps">
+              <li><strong>构造三个价格</strong>围绕现价计算降价 10%、维持现价和提价 10% 的方案。</li>
+              <li><strong>模拟未来八周</strong>NumPy 为每个价格模拟 2,000 次，使用相同的随机种子生成需求情景。每周销量以可用供货量为上限。</li>
+              <li><strong>比较毛利和需求</strong>对销量、毛利和未满足需求进行汇总。页面展示各价格的毛利中位数和分布，分析面板同时显示每周销量与供货量。</li>
+            </ol>
+            <p class="sources"><a href="../utils/pricing.py">需求与价格模拟</a><a href="../utils/charts.py">定价图表</a></p>
+          </article>
+          <article class="panel" id="panel-stock">
+            <h3>生成订购建议并在会话内审批</h3>
+            <p class="example">「为有缺货风险的商品起草采购订单」</p>
+            <ol class="steps">
+              <li><strong>计算缺口</strong>从六周预测需求中扣除现有和在途库存。缺口最低为零，建议订购量按整箱向上取整。</li>
+              <li><strong>人工复核</strong>在表格内修改数量并选择要批准的订单。提交时验证正数、整箱和单笔金额上限。</li>
+              <li><strong>更新演示订单状态</strong>批准的采购单号和数量写入该消息的订单对象，供界面显示已批准和待审草稿。</li>
+            </ol>
+            <p class="sources"><a href="../utils/agent.py">补货规则与校验</a><a href="../utils/ui.py">审批面板</a></p>
+          </article>
+          <article class="panel" id="panel-files">
+            <h3>从附件提取可展示的数据</h3>
+            <p class="example">上传带日期和营收列的表格文件</p>
+            <ol class="steps">
+              <li><strong>优先处理附件</strong>上传文件以字节形式封装。文本和附件同时提交时进入文件分析流程。</li>
+              <li><strong>解析并识别列</strong>CSV、TSV、JSON 由 pandas 读取。程序推断日期和数值列，计算列类型、缺失率和示例值。</li>
+              <li><strong>展示趋势与概况</strong>识别到日期和数值序列时生成趋势图。分析面板可以查看原始行和列概况。图片和文本走各自的属性提取分支。</li>
+            </ol>
+            <p class="sources"><a href="../utils/files.py">附件解析和概况</a><a href="../utils/ui.py">文件分析面板</a></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="modules" aria-labelledby="modules-title">
+      <div class="section-heading">
+        <h2 id="modules-title">组件职责</h2>
+        <p>入口连接交互与分析模块。数据计算集中在 Python，浏览器侧的项目脚本负责翻译 Streamlit 原生控件。</p>
+      </div>
+      <div class="cards">
+        <article class="card">
+          <span class="tech">Streamlit</span>
+          <h3>应用入口</h3>
+          <p>定义侧栏、聊天输入、建议和追问。对话提交后触发页面重跑，历史消息按当前会话重新渲染。</p>
+          <p class="sources"><a href="../streamlit_app.py"><code>streamlit_app.py</code></a></p>
+        </article>
+        <article class="card">
+          <span class="tech">路由与数据类</span>
+          <h3>分析编排</h3>
+          <p>用关键词选择预设分析函数。<code>Reply</code> 统一承载正文、步骤、结构化数据和追问。</p>
+          <p class="sources"><a href="../utils/agent.py"><code>utils/agent.py</code></a></p>
+        </article>
+        <article class="card">
+          <span class="tech">pandas · NumPy</span>
+          <h3>数据与计算</h3>
+          <p>生成周度合成经营数据，计算营收指标、库存缺口和定价情景。</p>
+          <p class="sources"><a href="../utils/data.py"><code>utils/data.py</code></a><a href="../utils/pricing.py"><code>utils/pricing.py</code></a></p>
+        </article>
+        <article class="card">
+          <span class="tech">Streamlit · ECharts</span>
+          <h3>过程与结果呈现</h3>
+          <p>在聊天中播放预设步骤，分段显示已生成的回复，并把同一份结构化数据用于指标卡片和详情抽屉。</p>
+          <p class="sources"><a href="../utils/ui.py"><code>utils/ui.py</code></a><a href="../utils/charts.py"><code>utils/charts.py</code></a></p>
+        </article>
+        <article class="card">
+          <span class="tech">Session State</span>
+          <h3>会话状态</h3>
+          <p>当前对话、历史消息、附件、反馈和审批结果存在会话内存中，页面脚本重跑时继续读取。</p>
+          <p class="sources"><a href="../utils/ui.py"><code>utils/ui.py</code></a></p>
+        </article>
+        <article class="card">
+          <span class="tech">HTML · JavaScript</span>
+          <h3>简体中文</h3>
+          <p>应用文案由 Python 直接输出中文。浏览器脚本设置 <code>zh-CN</code>，用 <code>MutationObserver</code> 翻译动态生成的系统控件和无障碍标签。</p>
+          <p class="sources"><a href="../static/zh-cn.html"><code>static/zh-cn.html</code></a></p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="runtime" aria-labelledby="runtime-title">
+      <div class="section-heading">
+        <h2 id="runtime-title">运行特性</h2>
+        <p>这些实现决定了回答方式、会话生命周期和框架升级时的验证范围。</p>
+      </div>
+      <div class="notes">
+        <article class="note">
+          <h3>回答范围由规则决定</h3>
+          <p>每条消息独立进行关键词匹配。命中多个规则时使用第一个匹配，超出内置分析范围时显示帮助。分析能力由仓库中的 Python 函数提供。</p>
+        </article>
+        <article class="note">
+          <h3>对话跟随浏览器会话</h3>
+          <p>页面重跑保留会话内存。刷新页面并建立新会话后，会加载预置对话。演示审批状态也随原会话结束。</p>
+        </article>
+        <article class="note">
+          <h3>时间线与运算分别处理</h3>
+          <p>程序先完成计算，再按预设节奏依次展示步骤和正文。“分析用时”来自步骤时长的合计，合成周度数据由 <code>st.cache_data</code> 缓存。</p>
+        </article>
+        <article class="note">
+          <h3>原生控件翻译依赖当前版本</h3>
+          <p>翻译脚本依赖 Streamlit 控件的 DOM 结构和英文标签。框架版本变化会影响表格工具栏、上传、系统菜单和弹窗的翻译。</p>
+        </article>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>代码版本 <code>eeb299c</code> · 凯恩智能分析助手</span>
+      <div>
+        <a href="https://docs.streamlit.io/develop/concepts/architecture/architecture">Streamlit 架构文档</a>
+        <span aria-hidden="true"> · </span>
+        <a href="#top">返回顶部 ↑</a>
+      </div>
+    </footer>
+  </main>
+  <script>
+    const tabList = document.querySelector(".scenario-nav");
+    const tabs = Array.from(tabList.querySelectorAll("button"));
+    const panels = tabs.map(tab => document.getElementById(tab.getAttribute("aria-controls")));
+
+    function selectTab(selectedTab, focus = false) {
+      tabs.forEach((tab, index) => {
+        const selected = tab === selectedTab;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        panels[index].hidden = !selected;
+      });
+      if (focus) selectedTab.focus();
+    }
+
+    tabList.setAttribute("role", "tablist");
+    tabs.forEach((tab, index) => {
+      tab.setAttribute("role", "tab");
+      panels[index].setAttribute("role", "tabpanel");
+      panels[index].setAttribute("aria-labelledby", tab.id);
+      panels[index].tabIndex = 0;
+      tab.addEventListener("click", () => selectTab(tab));
+      tab.addEventListener("keydown", event => {
+        const keyboardTargets = {
+          ArrowRight: (index + 1) % tabs.length,
+          ArrowDown: (index + 1) % tabs.length,
+          ArrowLeft: (index + tabs.length - 1) % tabs.length,
+          ArrowUp: (index + tabs.length - 1) % tabs.length,
+          Home: 0,
+          End: tabs.length - 1,
+        };
+        if (!Object.hasOwn(keyboardTargets, event.key)) return;
+        event.preventDefault();
+        selectTab(tabs[keyboardTargets[event.key]], true);
+      });
+    });
+    selectTab(tabs[0]);
+    tabList.hidden = false;
+  </script>
+</body>
+</html>
