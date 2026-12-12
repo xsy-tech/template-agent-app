@@ -15,6 +15,8 @@ moment to wake up.
 
 ## 本地开发
 
+本地开发和容器中的服务统一监听 `0.0.0.0`，禁止将 `127.0.0.1` 用作监听地址。浏览器使用 `localhost`、宿主机 IP 或部署域名访问。
+
 在仓库根目录使用 Python 3.12 创建并启用虚拟环境，然后运行以下命令。
 
 ```bash
@@ -22,15 +24,15 @@ python -m pip install -r requirements.txt
 (cd config/development && python -m streamlit run ../../streamlit_app.py)
 ```
 
-打开 <http://127.0.0.1:8501>。开发配置默认监听本机，保存代码时自动重跑，并在页面显示完整错误。如需使用工作空间分配的端口，在启动命令末尾加上 `--server.port` 和分配的端口号。
+在本机打开 <http://localhost:8501>。开发配置保存代码时自动重跑，并在页面显示完整错误。如需使用工作空间分配的端口，在启动命令末尾加上 `--server.port` 和分配的端口号。
 
 ## 生产部署
 
-从仓库根目录构建镜像并启动容器。以下命令将服务发布到宿主机回环地址，可由宿主机上的反向代理接入。
+从仓库根目录构建镜像并启动容器。以下命令将服务发布到宿主机的所有 IPv4 接口。
 
 ```bash
 docker build -t agent-app:local .
-docker run -d --name agent-app --restart unless-stopped -p 127.0.0.1:8501:8501 agent-app:local
+docker run -d --name agent-app --restart unless-stopped -p 0.0.0.0:8501:8501 agent-app:local
 curl --fail http://127.0.0.1:8501/_stcore/health
 docker inspect --format '{{.State.Health.Status}}' agent-app
 ```

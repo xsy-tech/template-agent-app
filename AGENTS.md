@@ -11,6 +11,8 @@ Cairn Analyst is a self-contained Streamlit demo for chat-based analysis on synt
 
 ## Local Development
 
+本地开发和容器中的服务统一监听 `0.0.0.0`，禁止将 `127.0.0.1` 用作监听地址。浏览器使用 `localhost`、宿主机 IP 或部署域名访问。
+
 Run these commands from the repository root in an activated Python virtual environment.
 
 - `python -m pip install -r requirements.txt` installs the runtime dependencies for Python 3.12.
